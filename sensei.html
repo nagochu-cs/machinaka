@@ -1,0 +1,178 @@
+<!doctype html>
+<html lang="ja">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="robots" content="noindex,nofollow">
+<meta name="referrer" content="no-referrer">
+<title>まちなかクラブ 先生の画面</title>
+<link rel="stylesheet" href="assets/app.css?v=8">
+</head>
+<body>
+<header class="top">
+  <h1>まちなかクラブ　先生の画面</h1>
+  <span class="who" id="who" hidden></span>
+  <button type="button" id="logout" hidden>とじる</button>
+</header>
+
+<main id="login">
+  <section class="card">
+    <h2>先生の画面をひらく</h2>
+    <form id="loginForm">
+      <label class="f" for="pass">先生用の合言葉</label>
+      <input type="password" id="pass" autocomplete="off" required>
+      <div class="row"><button class="main" id="loginBtn">ひらく</button></div>
+      <p class="msg err" id="loginMsg" role="alert" hidden></p>
+    </form>
+    <p class="note">合言葉はこの端末に残しません。開くたびに入れます。</p>
+  </section>
+</main>
+
+<main id="app" class="wide" hidden>
+  <p class="msg" id="topMsg" role="status" hidden></p>
+
+  <section class="card">
+    <h2>5人の一覧と、つまずきの知らせ</h2>
+    <table class="list">
+      <thead><tr><th>番号</th><th>仮名</th><th>最後に書いた日</th><th>今の問い</th><th>使った目</th><th>前の宿題</th><th>知らせ</th></tr></thead>
+      <tbody id="listBody"></tbody>
+    </table>
+    <p class="note">知らせは決まった条件で数えたものです（AI は使っていません）。名前は入れず、番号だけで扱います。「困ったこと」の中身は Claude にわたす材料には入りません。活動の外のつらいこと（友だち・家・体や心）が書かれていたら、AI に入れず、その日のうちに学校（教頭先生）へ伝えます。</p>
+  </section>
+
+  <section class="card">
+    <h2>確認待ちの続きカード</h2>
+    <p class="note">AI の下書きです。左のもとの文と見くらべ、直してから「確認済みにする」。確認済みで、出す日が来たものだけが生徒の画面に出ます。</p>
+    <div id="pendingBox"></div>
+  </section>
+
+  <section class="card">
+    <h2>出る予定の続きカード（確認済み）</h2>
+    <div id="scheduledBox"></div>
+    <div class="row"><button type="button" id="printBtn">続きカードを印刷する（予備）</button></div>
+  </section>
+
+  <section class="card">
+    <h2>下書きを作る（Claude にわたす → 返ってきたものを入れる）</h2>
+    <div class="two">
+      <div>
+        <h3>① 材料を写して、Claude にわたす</h3>
+        <p class="note">番号だけで、名前は入っていません。「困ったこと」の中身も入りません。わたす前に、生徒の文に名前・店の名前・家のことが入っていないか目で見て、あれば消してからわたします。</p>
+        <div class="row"><button type="button" id="exportBtn">材料を出す</button><button type="button" id="exportCopy" hidden>コピー</button></div>
+        <textarea id="exportText" readonly hidden style="min-height:14em;margin-top:8px" aria-label="Claude にわたす材料"></textarea>
+      </div>
+      <form id="importForm">
+        <h3>② 返ってきた下書き（JSON）を貼って、入れる</h3>
+        <textarea id="importText" required style="min-height:9em" aria-label="下書きの JSON"></textarea>
+        <label class="f" for="importDate">生徒に出す日</label>
+        <input type="date" id="importDate" required>
+        <div class="row"><button class="main">下書きとして入れる</button></div>
+        <p class="note">入れただけでは生徒に出ません。上の「確認待ち」に並びます。</p>
+      </form>
+    </div>
+  </section>
+
+  <section class="card">
+    <h2>仮名（呼び名）の確認</h2>
+    <p class="note">生徒が自分で決めた仮名です。本名・名字・本人がわかる言葉（学年・クラス・家・部活など）が入っていないかを見て、「確認済み」か「戻す（決め直してもらう）」を選びます。確認済みにした仮名だけが、生徒の画面とみんなの判断カードに出ます。Claude にわたす材料は番号のままで、仮名は入りません。</p>
+    <div id="kameiBoxT"></div>
+  </section>
+
+  <section class="card">
+    <h2>アプリの感想</h2>
+    <p class="note">生徒がアプリを使ってみた感想です（新しい順）。アプリを直す材料にします。Claude にわたす材料には入りません。直すことを Claude に頼むときは、名前・お店の名前・家のことが入っていないかを見てから、写してわたします。</p>
+    <div id="kansouBoxT"></div>
+  </section>
+
+  <section class="card">
+    <h2>答える練習</h2>
+    <p class="note">練習問題（本物のお客さんの質問ではない）に、生徒がまず自分で答えたものです。下の「答え方集」で確認済みにした問題は、ヒントがすぐ生徒に出て、自習で進みます。まだの問題・生徒が足した問題・「社長に聞く」を押したものは、ここで止まって社長を待ちます。裏方の AI は答えを書かず、判断カード・答えない線・事例・問い返しの4つを選ぶだけです（補助輪の段階で、出る量が減ります。段階4は「どのカード？」だけ）。点数はつけません。</p>
+    <h3>社長に聞きたいこと（生徒が止まっているもの）</h3>
+    <div id="kikuBox"></div>
+    <div class="two">
+      <div>
+        <h3>① 材料を写して、Claude にわたす <span class="note" id="rWaiting"></span></h3>
+        <p class="note">番号だけで、仮名・名前は入っていません。わたす前に、答えに名前・店の名前・家のことが入っていないかを見て、あれば消します。</p>
+        <div class="row"><button type="button" id="rExportBtn">材料を出す</button><button type="button" id="rExportCopy" hidden>コピー</button></div>
+        <textarea id="rExportText" readonly hidden style="min-height:14em;margin-top:8px" aria-label="答える練習の材料"></textarea>
+      </div>
+      <form id="rImportForm">
+        <h3>② 返ってきた差し出し（JSON）を貼って、入れる</h3>
+        <textarea id="rImportText" required style="min-height:9em" aria-label="差し出しの JSON"></textarea>
+        <div class="row"><button class="main">下書きとして入れる</button></div>
+        <p class="note">入れただけでは生徒に出ません。下の「確認待ちのヒント」に並びます。</p>
+      </form>
+    </div>
+    <h3>③ 確認待ちのヒント</h3>
+    <div id="hintBox"></div>
+    <h3>④ 直した答えの確かめ</h3>
+    <div id="naoshiBox"></div>
+  </section>
+
+  <section class="card">
+    <h2>答え方集（この場合はこう）</h2>
+    <p class="note">社長と Claude が前もって用意する答え方です。Claude の案は「下書き」で入り、社長が自分の言葉に直して「確認済み」にしたものだけが生徒に効きます（答えたらすぐヒントが出て、直したあとに社長の答え方が見られます）。学校に確かめることがあるものは「学校に確かめ中」にしておくと、その問題は「社長に聞く」で止まります。</p>
+    <div class="two">
+      <div>
+        <h3>① 材料を写して、Claude にわたす <span class="note" id="fNotReady"></span></h3>
+        <p class="note">まだ確認済みでない問題と、生徒が足した問題（S-）が入ります。名前・仮名は入っていません。</p>
+        <div class="row"><button type="button" id="fExportBtn">材料を出す</button><button type="button" id="fExportCopy" hidden>コピー</button></div>
+        <textarea id="fExportText" readonly hidden style="min-height:14em;margin-top:8px" aria-label="答え方集の材料"></textarea>
+      </div>
+      <form id="fImportForm">
+        <h3>② 返ってきた案（JSON）を貼って、入れる</h3>
+        <textarea id="fImportText" required style="min-height:9em" aria-label="答え方の案の JSON"></textarea>
+        <div class="row"><button class="main">下書きとして入れる</button></div>
+        <p class="note">確認済みのものは上書きしません。入れただけでは生徒に効きません。</p>
+      </form>
+    </div>
+    <h3>③ 答え方を見て直す</h3>
+    <div id="faqBox"></div>
+    <h3>新しい問題・似た聞かれ方を足す</h3>
+    <form id="faqNew"></form>
+  </section>
+
+  <section class="card">
+    <h2>判断カード</h2>
+    <p class="note">社長のカード（先-）は、社長の言葉をそのまま書きます。生徒のカード（生-）は、言葉づかいと答えない線に当たる所だけを直し、考えの中身は直しません。確認済みにすると番号がつき、みんなのカードに入ります。</p>
+    <div id="hcardBoxT"></div>
+    <h3>社長のカードを足す</h3>
+    <form id="hcardNew"></form>
+  </section>
+
+  <section class="card">
+    <h2>代わりに入力する（端末が使えなかった生徒の分）</h2>
+    <form id="proxyForm">
+      <label class="f" for="proxyNo">番号</label>
+      <select id="proxyNo" required></select>
+      <label class="f" for="proxyKizuki">気づき貯金</label>
+      <textarea id="proxyKizuki" maxlength="400" required></textarea>
+      <span class="f" id="proxyKyokaLabel">教科の目</span>
+      <div class="chips" id="proxyKyoka" role="group" aria-labelledby="proxyKyokaLabel"></div>
+      <label class="f" for="proxyKomatta">困ったこと</label>
+      <textarea id="proxyKomatta" maxlength="400" style="min-height:3.5em"></textarea>
+      <label class="c"><input type="checkbox" id="proxyJishu"> 自習の回</label>
+      <div class="row"><button class="main">入れる</button></div>
+    </form>
+  </section>
+
+  <section class="card">
+    <h2>設定と書き出し</h2>
+    <label class="f" for="stage">補助輪の段階</label>
+    <select id="stage">
+      <option value="1">1 たっぷり（問いの例と教科のヒントを出す）</option>
+      <option value="2">2 片手（「どの教科の目？」「なぜ？」とだけ聞く）</option>
+      <option value="3">3 自走（確かめ役だけ）</option>
+      <option value="4">4 手放す（反対役・読み手役）</option>
+    </select>
+    <div class="row"><button type="button" id="csvBtn">記録を書き出す（CSV 5つ）</button></div>
+    <p class="note">書き出した記録にも名前は入っていません。週に1回書き出して手元に置くと、まちがって消したときの控えになります（控えは人にわたさない）。「=」などで始まる文は、表計算ソフトで式にならないよう頭に「'」をつけて書き出します。</p>
+  </section>
+</main>
+
+<div id="print"></div>
+
+<script src="assets/config.js?v=8"></script>
+<script src="assets/sensei.js?v=8"></script>
+</body>
+</html>

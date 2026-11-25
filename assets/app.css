@@ -1,0 +1,144 @@
+/* まちなかクラブ AI伴走アプリ（試作）。生成りの地に紺と朱（名護中CS サイトと同じ色） */
+:root { --ji: #f7f3ea; --kon: #1f3a5f; --shu: #c8442b; --sen: #d9d2c2; --usui: #6b6457; --shiro: #fffdf8; --ki: #f3e3a6; }
+* { box-sizing: border-box; }
+html { font-size: 17px; }
+body { margin: 0; background: var(--ji); color: #26221c; font-family: "BIZ UDPGothic", "Noto Sans JP", "Hiragino Kaku Gothic ProN", Meiryo, sans-serif; line-height: 1.7; }
+[hidden] { display: none !important; }
+header.top { background: var(--kon); color: #fff; padding: 12px 16px; display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+header.top h1 { font-size: 1.1rem; margin: 0; }
+header.top .who { margin-left: auto; font-size: .9rem; }
+header.top button { background: none; border: 1px solid #ffffff88; color: #fff; padding: 2px 10px; min-height: 0; font-size: .8rem; }
+main { max-width: 760px; margin: 0 auto; padding: 16px; }
+main.wide { max-width: 1080px; }
+h2 { font-size: 1.05rem; color: var(--kon); margin: 0 0 8px; }
+h3 { font-size: .95rem; margin: 14px 0 4px; }
+.card { background: var(--shiro); border: 1px solid var(--sen); border-radius: 12px; padding: 16px; margin: 0 0 16px; }
+.card.tsuzuki { border-left: 6px solid var(--shu); }
+.note { color: var(--usui); font-size: .85rem; }
+.big { font-size: 1.15rem; font-weight: bold; }
+.msg { background: var(--ki); border-radius: 8px; padding: 10px 14px; margin: 10px 0; }
+.msg.err { background: #f6d5cd; }
+button, .btn { font: inherit; min-height: 44px; padding: 8px 18px; border-radius: 8px; border: 1px solid var(--kon); background: var(--shiro); color: var(--kon); cursor: pointer; text-decoration: none; display: inline-block; }
+button.main { background: var(--kon); color: #fff; font-weight: bold; }
+button.warn { border-color: var(--shu); color: var(--shu); }
+button:disabled { opacity: .5; cursor: default; }
+button:focus-visible, input:focus-visible, textarea:focus-visible, select:focus-visible { outline: 3px solid var(--shu); outline-offset: 2px; }
+input[type=text], input[type=password], input[type=date], textarea, select { font: inherit; width: 100%; padding: 10px; border: 1px solid #a59d8c; border-radius: 8px; background: #fff; }
+textarea { min-height: 5.5em; resize: vertical; }
+label.f { display: block; font-weight: bold; margin: 14px 0 4px; }
+label.c { display: flex; gap: 8px; align-items: center; margin: 8px 0; }
+label.c input { width: 22px; height: 22px; }
+.row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin-top: 12px; }
+
+/* タブ */
+nav.tabs { display: flex; gap: 4px; background: var(--kon); padding: 0 12px; overflow-x: auto; }
+nav.tabs button { border: 0; border-radius: 8px 8px 0 0; background: #ffffff22; color: #fff; min-height: 40px; white-space: nowrap; }
+nav.tabs button[aria-selected=true] { background: var(--ji); color: var(--kon); font-weight: bold; }
+
+/* えらぶボタン（教科・宿題の答え） */
+.chips { display: flex; flex-wrap: wrap; gap: 8px; }
+.chips label { border: 1px solid var(--kon); border-radius: 22px; padding: 6px 14px; cursor: pointer; background: #fff; display: inline-flex; flex-direction: column; line-height: 1.3; }
+.chips label small { color: var(--usui); font-size: .72rem; }
+.chips input { position: absolute; opacity: 0; }
+.chips label:has(input:checked) { background: var(--kon); color: #fff; }
+.chips label:has(input:checked) small { color: #dfe6ef; }
+.chips label:has(input:focus-visible) { outline: 3px solid var(--shu); outline-offset: 2px; }
+ol.shukudai { padding-left: 1.4em; margin: 6px 0; }
+ol.shukudai li { margin-bottom: 12px; }
+
+/* 通帳・教科マップ・道のり */
+ul.plain { list-style: none; padding: 0; margin: 0; }
+ul.tsucho li { border-bottom: 1px dashed var(--sen); padding: 10px 0; display: flex; gap: 10px; align-items: flex-start; }
+ul.tsucho .d { color: var(--usui); font-size: .8rem; white-space: nowrap; padding-top: 3px; }
+ul.tsucho .t { flex: 1; }
+ul.tsucho .tag { display: inline-block; font-size: .72rem; border: 1px solid var(--sen); border-radius: 10px; padding: 0 8px; margin-right: 4px; color: var(--usui); }
+ul.tsucho button { min-height: 36px; padding: 2px 10px; font-size: .85rem; }
+ul.tsucho button[aria-pressed=true] { background: var(--ki); border-color: #b99a1f; }
+.map { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 10px; }
+.map button { min-height: 76px; border: 2px dashed #a59d8c; color: var(--usui); background: #fff; }
+.map button.on { border: 2px solid var(--kon); background: #dbe6f3; color: var(--kon); font-weight: bold; }
+ul.michi li { padding: 6px 10px; border-left: 4px solid var(--sen); margin-left: 6px; }
+ul.michi li.done { color: var(--usui); }
+ul.michi li.now { border-left-color: var(--shu); background: var(--shiro); font-weight: bold; }
+ul.michi .d { display: inline-block; width: 4.6em; color: var(--usui); font-weight: normal; }
+pre.prompt { background: #fff; border: 1px solid var(--sen); border-radius: 8px; padding: 10px; white-space: pre-wrap; font: inherit; font-size: .85rem; margin: 8px 0; }
+
+/* 先生の画面 */
+table.list { width: 100%; border-collapse: collapse; font-size: .9rem; }
+table.list th, table.list td { border-bottom: 1px solid var(--sen); padding: 8px 6px; text-align: left; vertical-align: top; }
+table.list th { color: var(--usui); font-weight: normal; font-size: .8rem; }
+.alert { color: var(--shu); }
+.two { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+@media (max-width: 760px) { .two { grid-template-columns: 1fr; } }
+.src { background: #fff; border: 1px solid var(--sen); border-radius: 8px; padding: 10px; font-size: .9rem; }
+#print { display: none; }
+@media print {
+  body > *:not(#print) { display: none !important; }
+  #print { display: block; }
+  #print section { page-break-inside: avoid; border: 1px solid #000; border-radius: 8px; padding: 14px; margin: 0 0 14px; }
+  body { background: #fff; }
+}
+
+/* 問いの階段（きょうの対話） */
+ol.dan { list-style: none; display: flex; gap: 4px; padding: 0; margin: 8px 0 12px; }
+ol.dan li { flex: 1; text-align: center; font-size: .72rem; padding: 4px 2px; border-radius: 6px; background: #ece6d8; color: var(--usui); line-height: 1.3; }
+ol.dan li.done { background: #dbe6f3; color: var(--kon); }
+ol.dan li.now { background: var(--kon); color: #fff; font-weight: bold; }
+.talk { display: flex; flex-direction: column; gap: 8px; margin-bottom: 12px; }
+.talk .q, .talk .a { max-width: 88%; padding: 10px 14px; border-radius: 14px; white-space: pre-wrap; }
+.talk .q { align-self: flex-start; background: #e9eef5; border-bottom-left-radius: 2px; }
+.talk .a { align-self: flex-end; background: var(--ki); border-bottom-right-radius: 2px; }
+.talk .a.skip { background: #ece6d8; color: var(--usui); }
+.talk .q small { display: block; color: var(--usui); font-size: .72rem; }
+.talk .ex { color: var(--usui); font-size: .82rem; display: block; margin-top: 4px; }
+.fukamari { display: grid; grid-template-columns: 1fr auto 1fr; gap: 10px; align-items: center; margin: 10px 0; }
+.fukamari div { background: #fff; border: 1px solid var(--sen); border-radius: 8px; padding: 10px; }
+.fukamari div b { display: block; font-size: .75rem; color: var(--usui); font-weight: normal; }
+details.kaidan { margin-top: 4px; font-size: .85rem; }
+details.kaidan summary { cursor: pointer; color: var(--kon); }
+details.kaidan dl { margin: 6px 0 0; }
+details.kaidan dt { color: var(--usui); }
+details.kaidan dd { margin: 0 0 6px 1em; }
+.chips button { border-radius: 22px; text-align: left; line-height: 1.3; }
+.chips button small { display: block; color: var(--usui); font-size: .72rem; }
+.src dl { margin: 4px 0 8px 1em; font-size: .85rem; }
+.src dt { color: var(--usui); }
+.src dd { margin: 0 0 4px 1em; }
+
+/* アプリらしい形（生徒の画面。body.app のときだけ） */
+body.app { padding-bottom: calc(76px + env(safe-area-inset-bottom)); min-height: 100vh; }
+body.app header.top { position: sticky; top: 0; z-index: 5; align-items: center; box-shadow: 0 2px 6px #0002; }
+body.app main { animation: hairu .18s ease-out; }
+@keyframes hairu { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { body.app main { animation: none; } }
+body.app .card { border-radius: 16px; box-shadow: 0 1px 3px #0000000f; }
+body.app button.main, body.app .btn.main { background: var(--kon); color: #fff; font-weight: bold; min-height: 52px; padding: 10px 26px; border-radius: 26px; }
+.card.enter { text-align: center; margin-top: 6vh; }
+.card.enter form { text-align: left; }
+.card.enter button.main { width: 100%; }
+.appicon { border-radius: 20px; display: block; margin: 4px auto 12px; }
+nav.bar { position: fixed; left: 0; right: 0; bottom: 0; z-index: 5; display: flex; justify-content: center; gap: 4px; background: var(--shiro); border-top: 1px solid var(--sen); padding: 6px 6px calc(6px + env(safe-area-inset-bottom)); box-shadow: 0 -2px 8px #0000001a; }
+nav.bar button { flex: 1; max-width: 132px; min-height: 58px; padding: 4px 2px; border: 0; border-radius: 14px; background: none; color: var(--usui); display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; font-size: .72rem; line-height: 1.2; white-space: nowrap; }
+nav.bar button svg { width: 26px; height: 26px; }
+nav.bar button[aria-selected=true] { background: #dbe6f3; color: var(--kon); font-weight: bold; }
+
+/* 答える練習・判断カード（2026-11-24） */
+.qlist { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 8px; }
+.qlist button { text-align: left; display: flex; flex-direction: column; gap: 2px; line-height: 1.4; }
+.qlist button.on { background: #dbe6f3; font-weight: bold; }
+.tag { display: inline-block; font-size: .72rem; border: 1px solid var(--sen); border-radius: 10px; padding: 0 8px; margin-right: 4px; color: var(--usui); font-weight: normal; }
+.qlist .tag { align-self: flex-start; }
+p.mine { background: var(--ki); border-radius: 8px; padding: 8px 12px; white-space: pre-wrap; }
+.hint { border: 1px solid var(--sen); border-radius: 10px; padding: 10px 14px; margin: 12px 0; background: #fff; }
+.hint .sen { border-left: 5px solid var(--shu); padding: 4px 10px; margin: 8px 0; background: #fbeee9; }
+.hint .jirei, .hint .toi { margin-top: 10px; }
+.hcard { border: 1px solid var(--sen); border-radius: 8px; padding: 8px 12px; margin: 6px 0; background: #fff; }
+.hcard.sensei { border-left: 5px solid var(--kon); }
+.hcard.mada { color: var(--usui); border-style: dashed; }
+/* アプリの感想（2026-11-25） */
+fieldset.wakari { border: 0; padding: 0; margin: 14px 0 0; }
+fieldset.wakari legend { font-weight: bold; padding: 0; margin-bottom: 4px; }
+fieldset.wakari label.c { display: inline-flex; margin: 4px 18px 4px 0; }
+#kansouBox textarea { min-height: 4.5em; }
+.kansou { border-top: 1px solid #e3ddcf; padding: 6px 0; }
+.kansou p { margin: 4px 0; white-space: pre-wrap; }
