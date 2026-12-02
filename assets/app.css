@@ -142,3 +142,20 @@ fieldset.wakari label.c { display: inline-flex; margin: 4px 18px 4px 0; }
 #kansouBox textarea { min-height: 4.5em; }
 .kansou { border-top: 1px solid #e3ddcf; padding: 6px 0; }
 .kansou p { margin: 4px 0; white-space: pre-wrap; }
+/* お金の計画（売上・仕入れ。2026-12-02） */
+.shiki { font-weight: bold; color: var(--shu); font-size: 1.1rem; margin: 6px 0; }
+input[type=number] { font: inherit; width: 100%; padding: 8px; border: 1px solid #a59d8c; border-radius: 8px; background: #fff; }
+.tblwrap { overflow-x: auto; }
+table.okane { width: 100%; border-collapse: collapse; font-size: .9rem; min-width: 480px; }
+table.okane th, table.okane td { border-bottom: 1px solid var(--sen); padding: 6px 4px; text-align: left; vertical-align: middle; }
+table.okane thead th { color: var(--usui); font-weight: normal; font-size: .8rem; }
+table.okane tr.sum td { font-weight: bold; background: #fbeee9; }
+table.okane input, table.okane select { padding: 6px; }
+output.calc { font-weight: bold; white-space: nowrap; }
+output.calc.aka { color: var(--shu); }
+p.kekka { font-weight: bold; margin: 12px 0 4px; }
+button.mini { min-height: 36px; padding: 2px 10px; }
+#okSum { min-height: 9em; font-size: .85rem; margin-top: 8px; }
+.kangae { border-left: 5px solid var(--kon); background: #eef3f9; border-radius: 8px; padding: 8px 12px; margin: 12px 0 4px; }
+.kangae p { margin: 4px 0; }
+.kangae .kh { font-weight: bold; color: var(--kon); }

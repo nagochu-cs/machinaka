@@ -53,7 +53,7 @@
     set() {
       try {
         if (!L || !L.kizuki || L.phase === 'done') return sessionStorage.removeItem(DKEY);
-        sessionStorage.setItem(DKEY, JSON.stringify({ no: me.no, L: { kizuki: L.kizuki, steps: L.steps, tankyu: L.tankyu, machi: L.machi, tachiba: L.tachiba, entry: L.entry, token: L.token } }));
+        sessionStorage.setItem(DKEY, JSON.stringify({ no: me.no, L: { kizuki: L.kizuki, steps: L.steps, tankyu: L.tankyu, machi: L.machi, tachiba: L.tachiba, entry: L.entry, from: L.from, token: L.token } }));
       } catch (e) {}
     },
     clear() { try { sessionStorage.removeItem(DKEY); } catch (e) {} },
@@ -75,6 +75,7 @@
     $('login').hidden = true; $('app').hidden = false;
     $('who').hidden = false; $('logout').hidden = false;
     render();
+    renderOkane();
     const d = draft.get();
     if (d) resumeKaidan(d); else startKaidan();
     return true;
@@ -87,14 +88,14 @@
   });
   $('logout').addEventListener('click', () => {
     if (L && L.kizuki && L.phase !== 'done' && !confirm('書きかけの対話があります。とじると消えます。とじますか？')) return;
-    store.set(''); draft.clear(); code = ''; me = null; L = null;
+    store.set(''); draft.clear(); okaneStore.clear(); O = null; code = ''; me = null; L = null;
     $('app').hidden = true; $('login').hidden = false; $('who').hidden = true; $('logout').hidden = true; showTab('kyou');
     $('code').focus();
   });
   async function reload() { const r = await api('me'); if (r.ok) { me = r; render(); } }
 
   // ── タブ ──
-  const TABS = ['kyou', 'kotae', 'tsucho', 'map', 'michi'];
+  const TABS = ['kyou', 'kotae', 'okane', 'tsucho', 'map', 'michi'];
   function showTab(name) {
     document.querySelectorAll('nav.bar button').forEach(x => x.setAttribute('aria-selected', String(x.dataset.tab === name)));
     TABS.forEach(t => { $('tab-' + t).hidden = t !== name; });
@@ -325,19 +326,19 @@
     return { q: fill(x), ex: x.ex };
   }
   const newToken = () => (Math.random().toString(36).slice(2) + Date.now().toString(36)).slice(0, 30);
-  function startKaidan(entry) {
-    L = { phase: 'first', kizuki: '', steps: [], tankyu: [], machi: [], tachiba: '', cur: null, entry: entry || '', token: newToken() };
+  function startKaidan(entry, from) {
+    L = { phase: 'first', kizuki: '', steps: [], tankyu: [], machi: [], tachiba: '', cur: null, entry: entry || '', from: entry ? (from || '先生からの入口の問い') : '', token: newToken() };
     draft.clear();
     $('talk').replaceChildren();
     $('writeMsg').hidden = true;
-    ask({ dan: 0, me: '', q: entry || C.KAIDAN.first, from: entry ? '先生からの入口の問い' : '' });
+    ask({ dan: 0, me: '', q: entry || C.KAIDAN.first, from: L.from });
   }
   // 書きかけ（このタブに残っていたもの）のつづきから始める
   function resumeKaidan(d) {
-    L = { phase: 'dan1', kizuki: d.kizuki, steps: Array.isArray(d.steps) ? d.steps : [], tankyu: d.tankyu || [], machi: d.machi || [], tachiba: d.tachiba || '', cur: null, entry: d.entry || '', token: d.token || newToken() };
+    L = { phase: 'dan1', kizuki: d.kizuki, steps: Array.isArray(d.steps) ? d.steps : [], tankyu: d.tankyu || [], machi: d.machi || [], tachiba: d.tachiba || '', cur: null, entry: d.entry || '', from: d.entry ? (d.from || '先生からの入口の問い') : '', token: d.token || newToken() };
     $('talk').replaceChildren();
     $('writeMsg').hidden = true;
-    bubble('q', L.entry || C.KAIDAN.first, L.entry ? '先生からの入口の問い' : '');
+    bubble('q', L.entry || C.KAIDAN.first, L.from);
     bubble('a', L.kizuki);
     L.steps.forEach(s => { bubble('q', s.q, label(s)); bubble(s.a ? 'a' : 'a skip', s.a || '（とばした）'); });
     bubble('q', '書きかけのつづきからです。', '');
@@ -549,6 +550,209 @@
     if (r.ok) { me.toi = $('toiInput').value.trim(); $('toiText').textContent = me.toi; $('toiForm').hidden = true; $('toiEdit').hidden = false; }
   });
 
+
+  // ── お金の計画（売上・仕入れ。2026-12-02）。紙のワークシートと同じ流れを、その場で計算する ──
+  // 裏側には送らない。このタブの中（sessionStorage）にだけ置き、「とじる」で消す。点数や、ほかの人との比べは出さない
+  const OKEY = 'machi_okane';
+  const SC = [['sukuname', '少なめ'], ['futsu', 'ふつう'], ['oome', '多め']];
+  const okaneNew = () => ({
+    ryo: '', nedan: '', riyu: '',
+    zai: [{ n: 'コーンスープの素', p: '', k: '' }, { n: '牛乳', p: '', k: '' }, { n: '紙コップ', p: '', k: '' }, { n: 'スプーン', p: '', k: '' }],
+    sc: { sukuname: { h: '', t: '' }, futsu: { h: '', t: '' }, oome: { h: '', t: '' } },
+    dogu: [{ n: 'なべ', m: '借りる', p: '' }, { n: 'カセットコンロ', m: '借りる', p: '' }, { n: '保温ポット', m: '借りる', p: '' }],
+    kakunin: '',
+  });
+  let O = null;
+  const okaneStore = {
+    get() { try { const d = JSON.parse(sessionStorage.getItem(OKEY) || 'null'); return d && me && d.no === me.no && d.O ? d.O : null; } catch (e) { return null; } },
+    set() { try { if (O && me) sessionStorage.setItem(OKEY, JSON.stringify({ no: me.no, O })); } catch (e) {} },
+    clear() { try { sessionStorage.removeItem(OKEY); } catch (e) {} },
+  };
+  const num = v => { const s = String(v == null ? '' : v).trim(); if (s === '') return NaN; const n = Number(s); return Number.isFinite(n) && n >= 0 ? n : NaN; };
+  const isNum = n => Number.isFinite(n);
+  const yen = n => isNum(n) ? (Math.round(n * 10) / 10).toLocaleString('ja-JP') + '円' : '—';
+  const hai = n => isNum(n) ? n.toLocaleString('ja-JP') + '杯' : '—';
+
+  function okaneCalc() {
+    const nedan = num(O.nedan);
+    const zai = O.zai.map(z => { const p = num(z.p), k = num(z.k); return { p, k, one: isNum(p) && isNum(k) && k > 0 ? p / k : NaN }; });
+    const cup = zai.some(z => isNum(z.one)) ? zai.reduce((a, z) => a + (isNum(z.one) ? z.one : 0), 0) : NaN;
+    const sc = {};
+    SC.forEach(([k]) => {
+      const h = num(O.sc[k].h), t = num(O.sc[k].t);
+      const cups = isNum(h) && isNum(t) ? Math.round(h * t) : NaN;
+      sc[k] = { cups, uri: isNum(cups) && isNum(nedan) ? cups * nedan : NaN };
+    });
+    const N = sc.futsu.cups;
+    const kau = zai.map(z => isNum(N) && isNum(z.k) && z.k > 0 && isNum(z.p) ? Math.ceil(N / z.k) : NaN);
+    const kin = kau.map((c, i) => isNum(c) ? c * zai[i].p : NaN);
+    const zaiTotal = kin.some(isNum) ? kin.reduce((a, x) => a + (isNum(x) ? x : 0), 0) : NaN;
+    const doguTotal = O.dogu.reduce((a, d) => a + (d.m === '買う' && isNum(num(d.p)) ? num(d.p) : 0), 0);
+    const kakaru = (isNum(zaiTotal) ? zaiTotal : 0) + doguTotal;
+    const moto = isNum(nedan) && nedan > 0 && kakaru > 0 ? Math.ceil(kakaru / nedan) : NaN;
+    return { nedan, zai, cup, sc, N, kau, kin, zaiTotal, doguTotal, kakaru, moto };
+  }
+
+  function numInput(val, set, attrs) {
+    return el('input', Object.assign({ type: 'number', inputmode: 'numeric', min: 0, step: 'any', value: val, on: { input: e => { set(e.target.value); okaneSave(); } } }, attrs || {}));
+  }
+  function txtInput(val, set, attrs) {
+    return el('input', Object.assign({ type: 'text', maxlength: 40, value: val, on: { input: e => { set(e.target.value); okaneSave(); } } }, attrs || {}));
+  }
+  const out = id => el('output', { id, class: 'calc', text: '—' });
+  function okaneSave() { okaneStore.set(); okaneUpdate(); }
+
+  function sec(title, sub, kids, hints, toi) {
+    const s = el('section', { class: 'card okane' }, [el('h2', { text: title })]);
+    if (sub) s.appendChild(el('p', { class: 'note', text: sub }));
+    kids.forEach(k => s.appendChild(k));
+    const tq = toi && C.OKANE_TOI && C.OKANE_TOI[toi];
+    if (tq) s.appendChild(el('div', { class: 'kangae' }, [el('p', { class: 'kh', text: '考えてみよう（数学・社会の目）' }), el('p', { text: tq }), el('p', { class: 'note', text: '答えは送りません。話し合ったり、下の「この計画から対話を始める」で書いたりしよう。' })]));
+    if (hints && hints.length) s.appendChild(el('details', { class: 'kaidan' }, [el('summary', { text: 'ヒント・れい' }), el('ul', {}, hints.map(h => el('li', { text: h })))]));
+    return s;
+  }
+  function tbl(head, rows) {
+    return el('div', { class: 'tblwrap' }, [el('table', { class: 'okane' }, [
+      el('thead', {}, [el('tr', {}, head.map(h => el('th', { text: h })))]),
+      el('tbody', {}, rows.map(r => el('tr', { class: r.cls || '' }, r.cells.map(c => el(r.th ? 'th' : 'td', {}, [typeof c === 'string' ? document.createTextNode(c) : c]))))),
+    ])]);
+  }
+
+  function renderOkane() {
+    O = okaneStore.get() || okaneNew();
+    const box = $('okaneBox');
+    box.replaceChildren();
+
+    // ① 何を、いくらで
+    box.appendChild(sec('① 何を、いくらで売る？', 'まず、お客さんにわたす1杯を決めよう', [
+      el('label', { class: 'f', for: 'okRyo', text: '1杯の量（mL）' }), numInput(O.ryo, v => { O.ryo = v; }, { id: 'okRyo', placeholder: '例: 150' }),
+      el('label', { class: 'f', for: 'okNedan', text: '1杯の値段（円）' }), numInput(O.nedan, v => { O.nedan = v; }, { id: 'okNedan', placeholder: '例: 200' }),
+      el('label', { class: 'f', for: 'okRiyu', text: 'この値段にした理由' }), txtInput(O.riyu, v => { O.riyu = v; }, { id: 'okRiyu', maxlength: 120 }),
+    ], ['紙コップの小さめは150mL、ふつうは200mLくらい（コップの横に書いてある）', '値段は「材料のお金」だけでなく「お客さんが出してもいいと思う値段」も考える', 'まちで、あたたかい飲みものがいくらで売られているか見てみよう'], 'nedan'));
+
+    // ② 1杯の材料費
+    const zaiRows = O.zai.map((z, i) => ({ cells: [
+      txtInput(z.n, v => { z.n = v; }, { 'aria-label': '材料' + (i + 1) + 'の名前' }),
+      numInput(z.p, v => { z.p = v; }, { 'aria-label': '材料' + (i + 1) + 'の買う値段（円）' }),
+      numInput(z.k, v => { z.k = v; }, { 'aria-label': '材料' + (i + 1) + 'は何杯分' }),
+      out('okOne' + i),
+      el('button', { type: 'button', class: 'mini', 'aria-label': '材料' + (i + 1) + 'をけす', text: '×', on: { click: () => { O.zai.splice(i, 1); okaneStore.set(); renderOkane(); } } }),
+    ] }));
+    zaiRows.push({ cls: 'sum', cells: ['', '', '1杯あたり 合計', out('okCup'), ''] });
+    box.appendChild(sec('② 1杯をつくるのに、いくらかかる？', '材料を1つずつ書こう。「1杯あたり」は自動で出ます', [
+      tbl(['材料', '買う値段（円）', '何杯分？', '1杯あたり', ''], zaiRows),
+      el('div', { class: 'row' }, [el('button', { type: 'button', text: '＋ 材料を足す', disabled: O.zai.length >= 10, on: { click: () => { O.zai.push({ n: '', p: '', k: '' }); okaneStore.set(); renderOkane(); } } })]),
+      el('p', { class: 'kekka' }, ['1杯売ると、のこるお金：', out('okNokori1')]),
+    ], ['1杯あたり ＝ 買う値段 ÷ 何杯分になるか', '例（かりの数字）：スープの素 1袋600円で10杯分なら 600÷10＝60円', '紙コップやスプーンも材料に入れる', '素から作る？ 粉や缶を使う？ 牛乳でのばす？で材料が変わる'], 'zai'));
+
+    // ③ 何杯売れそう
+    box.appendChild(sec('③ 何杯売れそう？', '「少なめ・ふつう・多め」の3つで考えよう', [
+      tbl(['', '1時間に何杯？', '売る時間（2日分）', '売れる杯数', '売上'], SC.map(([k, name]) => ({ cells: [
+        name,
+        numInput(O.sc[k].h, v => { O.sc[k].h = v; }, { 'aria-label': name + 'のとき1時間に何杯' }),
+        numInput(O.sc[k].t, v => { O.sc[k].t = v; }, { 'aria-label': name + 'のとき売る時間' }),
+        out('okCups' + k), out('okUri' + k),
+      ] }))),
+    ], ['ワークシート⑤（まちを数字で見る）の観察の数字を使える', '例（かりの数字）：1時間に通る人100人 × 買う人10人に1人 ＝ 1時間に10杯', '何時から何時まで売る？ 2日間ある', '寒い日・雨の日はどうなる？'], 'uri'));
+
+    // ④ 仕入れ
+    const kauRows = O.zai.map((z, i) => ({ cells: [el('span', { id: 'okKauN' + i, text: z.n || '（名前なし）' }), out('okKau' + i), out('okKin' + i)] }));
+    kauRows.push({ cls: 'sum', cells: ['材料のお金 合計', '', out('okZai')] });
+    const doguRows = O.dogu.map((d, i) => ({ cells: [
+      txtInput(d.n, v => { d.n = v; }, { 'aria-label': '道具' + (i + 1) + 'の名前' }),
+      el('select', { 'aria-label': '道具' + (i + 1) + 'は借りる・買う', on: { change: e => { d.m = e.target.value; okaneSave(); } } },
+        ['借りる', '買う'].map(m => el('option', { text: m, selected: d.m === m }))),
+      numInput(d.p, v => { d.p = v; }, { 'aria-label': '道具' + (i + 1) + 'の金額（円）' }),
+      el('button', { type: 'button', class: 'mini', 'aria-label': '道具' + (i + 1) + 'をけす', text: '×', on: { click: () => { O.dogu.splice(i, 1); okaneStore.set(); renderOkane(); } } }),
+    ] }));
+    doguRows.push({ cls: 'sum', cells: ['道具のお金 合計（買うものだけ）', '', out('okDogu'), ''] });
+    box.appendChild(sec('④ 材料を、どれだけ買う？（仕入れ）', '③の「ふつう」の杯数を作る分を買うとして、自動で計算します', [
+      el('p', { class: 'kekka' }, ['ふつうの杯数：', out('okN')]),
+      tbl(['材料', '買う数', '金額'], kauRows),
+      el('h3', { text: '1回だけ買う・借りる道具' }),
+      tbl(['道具', '借りる？買う？', '金額（円）', ''], doguRows),
+      el('div', { class: 'row' }, [el('button', { type: 'button', text: '＋ 道具を足す', disabled: O.dogu.length >= 8, on: { click: () => { O.dogu.push({ n: '', m: '借りる', p: '' }); okaneStore.set(); renderOkane(); } } })]),
+    ], ['買う数 ＝ 杯数 ÷ 1つで何杯分（袋や箱で買うので切り上げ）', '売れのこったらどうする？ 買いすぎないのも大事', '借りられるなら、道具のお金はかからない'], 'shiire'));
+
+    // ⑤ のこるお金
+    box.appendChild(sec('⑤ お金は、のこる？', '材料は「ふつう」の分を買っているので、どの場合も同じだけかかります', [
+      tbl(['', '売上', 'かかったお金', 'のこるお金'], SC.map(([k, name]) => ({ cells: [name, out('okR' + k), out('okK' + k), out('okL' + k)] }))),
+      el('p', { class: 'kekka' }, ['何杯売れたら、かかったお金がもどる？：', out('okMoto')]),
+      el('p', { class: 'note', id: 'okAka', hidden: true, text: 'のこるお金がマイナス（赤字）の場合があります。値段・量・買う数・売る時間のどれを変えたらいいか考えてみよう。' }),
+    ], null, 'nokori'));
+
+    // A: 計算から対話へ。「きょう」の問いの階段を、この計画の数字を入れた問いから始める（答えは今までどおり送られ、気づき貯金・視点マップに入る）
+    box.appendChild(sec('この計画から対話を始める', '計算してわかったことを、「きょう」の問いの階段で深めよう。書いたものは気づき貯金にのこり、先生も読みます', [
+      el('p', { class: 'big', id: 'okEntry' }),
+      el('div', { class: 'row' }, [el('button', { type: 'button', class: 'main', text: 'この問いから対話を始める', on: { click: () => {
+        if (L && L.kizuki && L.phase !== 'done' && !confirm('書きかけの対話があります。消して、この問いから始めますか？')) return;
+        startKaidan(okaneEntry(), 'お金の計画から');
+        showTab('kyou'); $('kaidanBox').scrollIntoView();
+      } } })]),
+    ]));
+
+    // ⑥ 確かめること
+    const ta = el('textarea', { id: 'okKakunin', maxlength: 400, on: { input: e => { O.kakunin = e.target.value; okaneStore.set(); } } });
+    ta.value = O.kakunin;
+    box.appendChild(sec('⑥ 大人に確かめること・気になること', 'わからないことは、ここに書いておけばOK', [ta],
+      ['食べものを売るときのきまり（作る場所・手あらい・保健所など）', 'あたたかいまま出すには？（火・電気が使える場所か）', '材料のお金は、はじめにだれが出す？', 'おつりの用意は？', '→ 先生・まち会社の人に聞いてみよう']));
+
+    // まとめ
+    const sum = el('textarea', { id: 'okSum', readonly: true, 'aria-label': 'まとめの文' });
+    const msg = el('span', { class: 'note', role: 'status' });
+    box.appendChild(sec('まとめ', '企画書（Google ドキュメント）に貼るときに使います', [
+      el('div', { class: 'row' }, [el('button', { type: 'button', class: 'main', text: 'まとめをコピー', on: { click: async () => {
+        sum.value = okaneText();
+        try { await navigator.clipboard.writeText(sum.value); msg.textContent = 'コピーしました。企画書に貼りつけよう。'; }
+        catch (e) { sum.select(); msg.textContent = 'コピーできませんでした。下の文を選んで、Ctrl+C でコピーしてね。'; }
+      } } }), msg]),
+      sum,
+      el('div', { class: 'row' }, [el('button', { type: 'button', class: 'warn', text: 'ぜんぶ消して、はじめから', on: { click: () => { if (!confirm('書いた数字をぜんぶ消します。いいですか？')) return; okaneStore.clear(); renderOkane(); } } })]),
+    ]));
+    okaneUpdate();
+  }
+
+  function setOut(id, text, bad) { const o = $(id); if (o) { o.textContent = text; o.classList.toggle('aka', !!bad); } }
+  function okaneUpdate() {
+    if (!O || !$('okCup')) return;
+    const r = okaneCalc();
+    r.zai.forEach((z, i) => setOut('okOne' + i, yen(z.one)));
+    setOut('okCup', yen(r.cup));
+    const n1 = isNum(r.nedan) && isNum(r.cup) ? r.nedan - r.cup : NaN;
+    setOut('okNokori1', yen(n1), n1 < 0);
+    SC.forEach(([k]) => { setOut('okCups' + k, hai(r.sc[k].cups)); setOut('okUri' + k, yen(r.sc[k].uri)); });
+    setOut('okN', hai(r.N));
+    O.zai.forEach((z, i) => { const s = $('okKauN' + i); if (s) s.textContent = z.n || '（名前なし）'; setOut('okKau' + i, isNum(r.kau[i]) ? r.kau[i] + 'こ' : '—'); setOut('okKin' + i, yen(r.kin[i])); });
+    setOut('okZai', yen(r.zaiTotal)); setOut('okDogu', yen(r.doguTotal));
+    let aka = false;
+    SC.forEach(([k]) => {
+      const u = r.sc[k].uri, L = isNum(u) ? u - r.kakaru : NaN;
+      if (L < 0) aka = true;
+      setOut('okR' + k, yen(u)); setOut('okK' + k, r.kakaru > 0 ? yen(r.kakaru) : '—'); setOut('okL' + k, isNum(L) ? (L < 0 ? '赤字 ' : '') + yen(L) : '—', L < 0);
+    });
+    setOut('okMoto', hai(r.moto));
+    $('okAka').hidden = !aka;
+    $('okEntry').textContent = okaneEntry();
+  }
+
+  function okaneEntry() {
+    const r = okaneCalc();
+    const L1 = k => isNum(r.sc[k].uri) ? (r.sc[k].uri - r.kakaru < 0 ? yen(r.kakaru - r.sc[k].uri) + 'の赤字' : yen(r.sc[k].uri - r.kakaru) + 'のこり') : '（まだ計算していない）';
+    return C.OKANE_ENTRY.replace('{ふつう}', L1('futsu')).replace('{少なめ}', L1('sukuname')).replace('{もと}', isNum(r.moto) ? hai(r.moto) : '（まだ計算していない杯数）');
+  }
+
+  function okaneText() {
+    const r = okaneCalc(), L = [];
+    L.push('【お金の計画（コーンポタージュ）】');
+    L.push('1杯の量: ' + (O.ryo || '—') + 'mL　値段: ' + yen(r.nedan) + (O.riyu ? '（理由: ' + O.riyu + '）' : ''));
+    L.push('1杯の材料費: ' + yen(r.cup) + '（' + O.zai.map((z, i) => (z.n || '名前なし') + ' ' + yen(r.zai[i].one)).join('・') + '）');
+    SC.forEach(([k, name]) => L.push(name + ': ' + hai(r.sc[k].cups) + '　売上 ' + yen(r.sc[k].uri) + '　のこるお金 ' + (isNum(r.sc[k].uri) ? yen(r.sc[k].uri - r.kakaru) : '—')));
+    L.push('仕入れ（ふつうの分）: ' + O.zai.map((z, i) => (z.n || '名前なし') + ' ' + (isNum(r.kau[i]) ? r.kau[i] + 'こ' : '—')).join('・') + '　材料のお金 ' + yen(r.zaiTotal));
+    L.push('道具: ' + (O.dogu.map(d => (d.n || '名前なし') + '（' + d.m + (d.m === '買う' ? ' ' + yen(num(d.p)) : '') + '）').join('・') || 'なし'));
+    L.push('かかったお金がもどる杯数: ' + hai(r.moto));
+    if (O.kakunin.trim()) L.push('大人に確かめること: ' + O.kakunin.trim());
+    return L.join('\n');
+  }
 
   // おぼえていれば、そのままひらく（「この端末でおぼえる」を出さない設定のときは、残っていた合言葉も消す）
   $('rememberBox').hidden = !C.REMEMBER;
