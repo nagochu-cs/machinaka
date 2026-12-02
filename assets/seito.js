@@ -19,6 +19,7 @@
     not_yet: 'まだヒントが出ていません。大人が確かめるまで待ってね。',
     done: 'この練習は、大人が確かめ終わっています。',
     too_many_q: '社長が答え方を決める前の問題が5つあります。決まるまで待ってね。',
+    too_many_yaru: 'やることが30こあります。できたものに印をつけるか、いらないものを消してから足してね。',
   };
   let code = '', me = null;
 
@@ -110,7 +111,7 @@
     renderKamei();
     $('toiText').textContent = me.toi || 'まだ書いていません。「書きかえる」から書こう。';
     renderCard();
-    renderTsucho(); renderMap(); renderMichi(); renderRenshu();
+    renderYaru(); renderTsucho(); renderMap(); renderMichi(); renderRenshu();
   }
 
   // ── 仮名（呼び名）。自分で決めて、大人が確かめる ──
@@ -483,6 +484,7 @@
       const tags = e.tankyu.concat(e.machi, e.kyoka).map(k => el('span', { class: 'tag', text: k }));
       if (e.jishu) tags.push(el('span', { class: 'tag', text: '自習の回' }));
       if (e.gemini) tags.push(el('span', { class: 'tag', text: 'Gemini と話して' }));
+      if (e.naoshita) tags.push(el('span', { class: 'tag', text: '直した' }));
       const body = [el('div', { text: e.kizuki })];
       if (e.ima) body.push(el('div', {}, [el('strong', { text: '→ ' + e.ima })]));
       body.push(el('div', {}, tags));
@@ -491,9 +493,93 @@
         e.steps.forEach(s => { dl.appendChild(el('dt', { text: s.dan + '段' + (s.me ? '（' + s.me + '）' : '') + '　' + s.q })); dl.appendChild(el('dd', { text: s.a || '（とばした）' })); });
         body.push(el('details', { class: 'kaidan' }, [el('summary', { text: '対話を見る（' + e.steps.length + '段）' }), dl]));
       }
-      ul.appendChild(el('li', {}, [el('span', { class: 'd', text: md(e.date) }), el('div', { class: 't' }, body), btn]));
+      const t = el('div', { class: 't' }, body);
+      const fix = el('button', { type: 'button', text: '直す', on: { click: () => naosuForm(e, t, fix) } });
+      ul.appendChild(el('li', {}, [el('span', { class: 'd', text: md(e.date) }), t, el('div', { class: 'btns' }, [btn, fix])]));
     });
   }
+
+  // 気づき貯金の1つを直す（2026-12-02）。直せるのは、気づき・いまの考え・各段の答え（問いは変えない）
+  function naosuForm(e, box, fix) {
+    fix.hidden = true;
+    const ta = (v, label) => { const x = el('textarea', { maxlength: 400, 'aria-label': label }); x.value = v || ''; return x; };
+    const kz = ta(e.kizuki, '最初の気づき'), im = ta(e.ima, 'いまの考え');
+    const as = e.steps.map(s => ta(s.a, s.dan + '段の答え'));
+    const msg = el('p', { class: 'msg', role: 'status', hidden: true });
+    const kids = [el('label', { class: 'f', text: '最初の気づき' }), kz, el('label', { class: 'f', text: 'いまの考え' }), im];
+    e.steps.forEach((s, i) => { kids.push(el('label', { class: 'f', text: s.dan + '段' + (s.me ? '（' + s.me + '）' : '') + '　' + s.q }), as[i]); });
+    const save = el('button', { type: 'submit', class: 'main', text: '直したものをおくる' });
+    const cancel = el('button', { type: 'button', text: 'やめる', on: { click: () => renderTsucho() } });
+    kids.push(el('p', { class: 'note', text: '直す前の文は、先生が見られるように残ります（自分の画面には、直したあとの文が出ます）。' }), el('div', { class: 'row' }, [save, cancel]), msg);
+    const form = el('form', { class: 'naosu' }, kids);
+    form.addEventListener('submit', async ev => {
+      ev.preventDefault();
+      save.disabled = true;
+      const r = await api('naosu', { id: e.id, kizuki: kz.value, ima: im.value, answers: as.map(x => x.value) });
+      save.disabled = false;
+      if (!r.ok) { msg.hidden = false; msg.className = 'msg err'; msg.textContent = msgOf(r); return; }
+      reload();
+    });
+    box.replaceChildren(form);
+    kz.focus();
+  }
+
+  // ── わたしのやること（2026-12-02）。次の予定・自分で決めた次の一歩・自分で足したやることを並べる ──
+  async function yaruApi(more, msgEl) {
+    const r = await api('yaru', more);
+    if (!r.ok) { if (msgEl) msgEl.textContent = msgOf(r); return false; }
+    await reload();
+    return true;
+  }
+  function renderYaru() {
+    const list = me.yaru || [];
+    // 次の予定（道のり）と、自分で決めた次の一歩（いちばん新しい対話の5段）
+    const next = $('yaruNext');
+    next.replaceChildren();
+    const yotei = C.ROADMAP.filter(r => r.d >= me.today).slice(0, 2);
+    if (yotei.length) next.appendChild(el('p', { class: 'yotei' }, [el('span', { class: 'tag', text: '次の予定' })].concat(yotei.map((r, i) => (i ? '　' : '') + md(r.d) + ' ' + r.t))));
+    const ippo = me.entries.map(e => (e.steps.filter(s => s.dan === 5 && s.a).pop() || {}).a).filter(Boolean)[0];
+    if (ippo) {
+      const have = list.some(y => y.text === ippo);
+      next.appendChild(el('div', { class: 'ippo' }, [el('span', { class: 'tag', text: '自分で決めた次の一歩' }), el('span', { text: ippo }),
+        have ? el('span', { class: 'note', text: '（やることに入っています）' })
+          : el('button', { type: 'button', class: 'mini', text: 'やることに入れる', on: { click: ev => { ev.target.disabled = true; yaruApi({ op: 'add', text: ippo.slice(0, 120), moto: '次の一歩' }, $('yaruMsg')); } } })]));
+    }
+    if (me.card && me.card.shukudai.length) {
+      next.appendChild(el('p', { class: 'note' }, ['続きカードの宿題が ' + me.card.shukudai.length + ' つあります（下の「続きカード」で、できたかを答えます）。']));
+    }
+    const item = y => {
+      const li = el('li', { class: y.done ? 'done' : '' });
+      const draw = () => {
+        const cb = el('input', { type: 'checkbox', checked: y.done, 'aria-label': y.text + ' ができた', on: { change: ev => { ev.target.disabled = true; yaruApi({ op: 'done', id: y.id, done: ev.target.checked }); } } });
+        const fix = el('button', { type: 'button', class: 'mini', text: '直す', on: { click: () => edit() } });
+        const del = el('button', { type: 'button', class: 'mini warn', text: '消す', on: { click: () => { if (confirm('「' + y.text + '」を消しますか？')) yaruApi({ op: 'del', id: y.id }); } } });
+        li.replaceChildren(el('label', { class: 'c' }, [cb, el('span', { text: y.text })]), el('div', { class: 'btns' }, y.done ? [del] : [fix, del]));
+      };
+      const edit = () => {
+        const inp = el('input', { type: 'text', maxlength: 120, 'aria-label': 'やることを直す' }); inp.value = y.text;
+        const m = el('span', { class: 'note', role: 'status' });
+        const f = el('form', {}, [inp, el('div', { class: 'row' }, [el('button', { class: 'main', text: 'これにする' }), el('button', { type: 'button', text: 'やめる', on: { click: () => draw() } }), m])]);
+        f.addEventListener('submit', ev => { ev.preventDefault(); yaruApi({ op: 'edit', id: y.id, text: inp.value }, m); });
+        li.replaceChildren(f); inp.focus();
+      };
+      draw();
+      return li;
+    };
+    const mada = list.filter(y => !y.done), dekita = list.filter(y => y.done);
+    $('yaruList').replaceChildren(...(mada.length ? mada.map(item) : [el('li', { class: 'note', text: 'まだありません。下で足してみよう。' })]));
+    $('yaruDoneBox').hidden = !dekita.length;
+    $('yaruDoneSum').textContent = 'できたこと（' + dekita.length + '）';
+    $('yaruDone').replaceChildren(...dekita.slice().reverse().map(item));
+  }
+  $('yaruForm').addEventListener('submit', async e => {
+    e.preventDefault();
+    $('yaruMsg').textContent = '';
+    const b = e.target.querySelector('button'); b.disabled = true;
+    const okk = await yaruApi({ op: 'add', text: $('yaruInput').value }, $('yaruMsg'));
+    b.disabled = false;
+    if (okk) { $('yaruInput').value = ''; $('yaruMsg').textContent = '足しました。'; }
+  });
 
   // 視点マップ（考え方・まちの目・教科の目）。色がつくだけで、数は出さない
   function renderMap() {

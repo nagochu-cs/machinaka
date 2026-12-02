@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <title>まちなかクラブ じぶんのページ</title>
-<link rel="stylesheet" href="assets/app.css?v=10">
+<link rel="stylesheet" href="assets/app.css?v=11">
 </head>
 <body class="app">
 <header class="top">
@@ -39,6 +39,19 @@
   <main id="tab-kyou">
     <section class="card" id="kameiBox" hidden></section>
 
+    <section class="card yaru" id="yaruBox">
+      <h2>わたしのやること</h2>
+      <p class="note">これからやることを、自分で書いておく場所です。できたら印をつけます。文はあとから直せます。点数はつきません。</p>
+      <div id="yaruNext"></div>
+      <ul class="plain yarulist" id="yaruList"></ul>
+      <form id="yaruForm">
+        <label class="f" for="yaruInput">やることを足す（120文字まで。人の名前・お店の名前は書かない）</label>
+        <input type="text" id="yaruInput" maxlength="120" required placeholder="例: スーパーでコーンスープの素の値段を調べる">
+        <div class="row"><button class="main">足す</button><span class="note" id="yaruMsg" role="status"></span></div>
+      </form>
+      <details class="kaidan" id="yaruDoneBox" hidden><summary id="yaruDoneSum"></summary><ul class="plain yarulist" id="yaruDone"></ul></details>
+    </section>
+
     <section class="card">
       <h2>いまの自分の問い</h2>
       <p class="big" id="toiText"></p>
@@ -67,7 +80,7 @@
       <form id="kansouForm">
         <label class="f" for="kansouGamen">どの画面のこと？</label>
         <select id="kansouGamen">
-          <option>ぜんたい</option><option>きょう</option><option>答える</option><option>気づき貯金</option><option>視点マップ</option><option>道のり</option>
+          <option>ぜんたい</option><option>きょう</option><option>答える</option><option>お金</option><option>気づき貯金</option><option>視点マップ</option><option>道のり</option>
         </select>
         <fieldset class="wakari">
           <legend class="f">わかりやすさ</legend>
@@ -126,7 +139,7 @@
   <main id="tab-tsucho" hidden>
     <section class="card">
       <h2>気づき貯金の通帳</h2>
-      <p class="note">2月の提案で使いたいものに「提案に使う」の印をつけます。</p>
+      <p class="note">2月の提案で使いたいものに「提案に使う」の印をつけます。「直す」で、書いたものをあとから直せます（直す前の文は、先生が見られるように残ります）。</p>
       <ul class="plain tsucho" id="tsuchoList"></ul>
     </section>
   </main>
@@ -161,7 +174,7 @@
   </nav>
 </div>
 
-<script src="assets/config.js?v=10"></script>
-<script src="assets/seito.js?v=10"></script>
+<script src="assets/config.js?v=11"></script>
+<script src="assets/seito.js?v=11"></script>
 </body>
 </html>

@@ -159,3 +159,17 @@ button.mini { min-height: 36px; padding: 2px 10px; }
 .kangae { border-left: 5px solid var(--kon); background: #eef3f9; border-radius: 8px; padding: 8px 12px; margin: 12px 0 4px; }
 .kangae p { margin: 4px 0; }
 .kangae .kh { font-weight: bold; color: var(--kon); }
+/* わたしのやること・気づき貯金を直す（2026-12-02） */
+.card.yaru { border-left: 6px solid var(--kon); }
+.yotei, .ippo { margin: 6px 0; }
+.ippo { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; }
+ul.yarulist li { display: flex; gap: 8px; align-items: center; justify-content: space-between; border-bottom: 1px solid #e3ddcf; padding: 4px 0; flex-wrap: wrap; }
+ul.yarulist li label.c { margin: 4px 0; flex: 1; }
+ul.yarulist li.done span { text-decoration: line-through; color: var(--usui); }
+ul.yarulist li form { flex: 1; }
+.btns { display: flex; gap: 6px; flex-wrap: wrap; }
+form.naosu textarea { min-height: 3.5em; }
+.naoshi-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.naoshi-col { background: #fff; border: 1px solid var(--sen); border-radius: 8px; padding: 6px 10px; }
+.naoshi-col p { margin: 2px 0; white-space: pre-wrap; }
+@media (max-width: 600px) { .naoshi-pair { grid-template-columns: 1fr; } }

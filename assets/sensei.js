@@ -64,7 +64,7 @@
     $('scheduledBox').replaceChildren(...(data.scheduled.length ? data.scheduled.map(c => cardEditor(c, false)) : [el('p', { class: 'note', text: '出る予定のカードはありません。' })]));
     $('stage').value = data.stage;
     if (!$('importDate').value) $('importDate').value = data.nextWed;
-    renderKameiT(); renderRenshuT(); renderKansouT();
+    renderKameiT(); renderRenshuT(); renderKansouT(); renderNaoshiT();
   }
 
   // ── アプリの感想 ──
@@ -74,6 +74,18 @@
       el('p', {}, [el('strong', { text: k.no + (k.kamei ? '（' + k.kamei + '）' : '') + '　' + k.gamen + (k.wakari ? '・' + k.wakari : '') }), el('span', { class: 'note', text: '　' + k.date })]),
     ].concat([['よかったこと', k.yokatta], ['こまったこと', k.komatta], ['こうしてほしい', k.hoshii]].filter(x => x[1]).map(x => el('p', {}, [el('span', { class: 'note', text: x[0] + '：' }), x[1]])))))
       : [el('p', { class: 'note', text: 'まだ感想はありません。' })]));
+  }
+
+  // ── 生徒が直した記録（2026-12-02）。直す前といまを並べる ──
+  function renderNaoshiT() {
+    const rows = data.naoshi || [];
+    const part = (label, v) => el('div', { class: 'naoshi-col' }, [el('p', { class: 'note', text: label }), el('p', { text: v.kizuki }),
+      v.ima ? el('p', {}, [el('strong', { text: '→ ' + v.ima })]) : el('span', {}),
+      ...v.steps.map(s => el('p', { class: 'note' }, [s.dan + '段 ' + s.q + '：', el('span', { text: s.a || '（とばした）' })]))]);
+    $('naoshiBoxT').replaceChildren(...(rows.length ? rows.map(n => el('div', { class: 'kansou' }, [
+      el('p', {}, [el('strong', { text: n.no + (n.kamei ? '（' + n.kamei + '）' : '') }), el('span', { class: 'note', text: '　書いた日 ' + n.written + '　直した日 ' + n.date })]),
+      el('div', { class: 'naoshi-pair' }, [part('直す前', n.before), part('いま', n.now)]),
+    ])) : [el('p', { class: 'note', text: 'まだ直した記録はありません。' })]));
   }
 
   // ── 仮名の確認 ──
