@@ -431,6 +431,7 @@
     L.phase = 'matome';
     bar(6);
     bubble('q', C.KAIDAN.matome, 'まとめ　〔まとめる・表す〕');
+    if (me && me.toi && C.KAIDAN.toiKawari) bubble('q', C.KAIDAN.toiKawari.replace('{toi}', me.toi), '問いはどう変わった？');
     const form = el('form', {}, [
       el('label', { class: 'f', for: 'ima', text: 'いまの考え' }), el('textarea', { id: 'ima', maxlength: 400, required: true }),
       el('span', { class: 'f', id: 'kyokaLabel', text: 'どの教科の目で考えた？（いくつでも。わからなければ、えらばなくてよい）' }),
