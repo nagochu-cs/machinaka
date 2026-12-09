@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <title>まちなかクラブ じぶんのページ</title>
-<link rel="stylesheet" href="assets/app.css?v=11">
+<link rel="stylesheet" href="assets/app.css?v=12">
 </head>
 <body class="app">
 <header class="top">
@@ -136,6 +136,17 @@
     <div id="okaneBox"></div>
   </main>
 
+  <main id="tab-sakusen" hidden>
+    <section class="card">
+      <h2>売り場づくり作戦（目標・商品・POP・告知）</h2>
+      <p>コーンポタージュを、さくら祭りで<strong>目標まで売る</strong>には？</p>
+      <p class="shiki">売上 ＝ 前を通る人 × 買う人の割合 × 1人あたりの金額</p>
+      <p class="note">告知は「通る人・来る人」を、POPは「買う人の割合」を、商品は「1人あたりの金額」をふやす仕事です。自分の係が、この式のどこを動かすのかを考えながら進めよう。</p>
+      <p class="note">書いたものは、このタブの中にだけのこります（タブをとじる・「とじる」で消えます。先生には送られません）。のこしたいときは、いちばん下の「まとめをコピー」で企画書に貼ろう。段取りは「やることに入れる」で、わたしのやることにのこせます。</p>
+    </section>
+    <div id="sakusenBox"></div>
+  </main>
+
   <main id="tab-tsucho" hidden>
     <section class="card">
       <h2>気づき貯金の通帳</h2>
@@ -168,13 +179,14 @@
     <button type="button" role="tab" data-tab="kyou" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>きょう</span></button>
     <button type="button" role="tab" data-tab="kotae" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h11v8H7l-4 3zM14 9h7v8l-3-2h-6v-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>答える</span></button>
     <button type="button" role="tab" data-tab="okane" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M8.5 7l3.5 5 3.5-5M12 12v5.5M8.5 13h7M8.5 15.5h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>お金</span></button>
+    <button type="button" role="tab" data-tab="sakusen" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l5-14 5 9 3-5 3 10zM9 6V3M9 3h5l-1 1.5 1 1.5H9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>作戦</span></button>
     <button type="button" role="tab" data-tab="tsucho" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>気づき貯金</span></button>
     <button type="button" role="tab" data-tab="map" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>視点マップ</span></button>
     <button type="button" role="tab" data-tab="michi" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 21V4h11l-2 4 2 4H6" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>道のり</span></button>
   </nav>
 </div>
 
-<script src="assets/config.js?v=11"></script>
-<script src="assets/seito.js?v=11"></script>
+<script src="assets/config.js?v=12"></script>
+<script src="assets/seito.js?v=12"></script>
 </body>
 </html>

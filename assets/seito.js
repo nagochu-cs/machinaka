@@ -77,6 +77,7 @@
     $('who').hidden = false; $('logout').hidden = false;
     render();
     renderOkane();
+    renderSakusen();
     const d = draft.get();
     if (d) resumeKaidan(d); else startKaidan();
     return true;
@@ -89,17 +90,18 @@
   });
   $('logout').addEventListener('click', () => {
     if (L && L.kizuki && L.phase !== 'done' && !confirm('書きかけの対話があります。とじると消えます。とじますか？')) return;
-    store.set(''); draft.clear(); okaneStore.clear(); O = null; code = ''; me = null; L = null;
+    store.set(''); draft.clear(); okaneStore.clear(); sakusenStore.clear(); O = null; SK = null; code = ''; me = null; L = null;
     $('app').hidden = true; $('login').hidden = false; $('who').hidden = true; $('logout').hidden = true; showTab('kyou');
     $('code').focus();
   });
   async function reload() { const r = await api('me'); if (r.ok) { me = r; render(); } }
 
   // ── タブ ──
-  const TABS = ['kyou', 'kotae', 'okane', 'tsucho', 'map', 'michi'];
+  const TABS = ['kyou', 'kotae', 'okane', 'sakusen', 'tsucho', 'map', 'michi'];
   function showTab(name) {
     document.querySelectorAll('nav.bar button').forEach(x => x.setAttribute('aria-selected', String(x.dataset.tab === name)));
     TABS.forEach(t => { $('tab-' + t).hidden = t !== name; });
+    if (name === 'sakusen' && me) renderSakusen(); // お金の計画で直した値段・かかるお金を写しなおす（空のときだけ）
     window.scrollTo(0, 0);
   }
   document.querySelectorAll('nav.bar button').forEach(b => b.addEventListener('click', () => showTab(b.dataset.tab)));
@@ -839,6 +841,278 @@
     L.push('かかったお金がもどる杯数: ' + hai(r.moto));
     if (O.kakunin.trim()) L.push('大人に確かめること: ' + O.kakunin.trim());
     return L.join('\n');
+  }
+
+  // ── 売り場づくり作戦（2026-12-09）。売上の式「通る人 × 買う割合 × 1人あたり」で、目標・商品・POP・告知・段取りをつなぐ ──
+  // お金の計画と同じく裏側には送らない（このタブの中だけ）。段取りは「やることに入れる」で、わたしのやること（裏側）にのこせる
+  const SKEY = 'machi_sakusen';
+  const KAKARI = [['shohin', '商品係'], ['pop', 'POP係'], ['kokuchi', '告知係']];
+  const sakusenNew = () => ({
+    kakari: '', nedan: '', kakaru: '', nokoshi: '',
+    hito: '', wari: '', tanka: '', jikan: '',
+    kouho: [0, 1, 2].map(() => ({ n: '', p: '', j: C.SAKUSEN_JOKEN.map(() => '') })),
+    setN: '', setP: '', setW: '',
+    pop: [{ dare: '', hito: '', naka: '' }, { dare: '', hito: '', naka: '' }], popChk: [], mise: '', tsuta: '',
+    bun: '', houhou: C.SAKUSEN_HOUHOU.map(() => ({ h: '', m: '' })),
+    dan: [{ t: '', dare: '', made: '' }, { t: '', dare: '', made: '' }, { t: '', dare: '', made: '' }],
+    kakunin: '',
+  });
+  let SK = null;
+  const sakusenStore = {
+    get() { try { const d = JSON.parse(sessionStorage.getItem(SKEY) || 'null'); return d && me && d.no === me.no && d.SK ? d.SK : null; } catch (e) { return null; } },
+    set() { try { if (SK && me) sessionStorage.setItem(SKEY, JSON.stringify({ no: me.no, SK })); } catch (e) {} },
+    clear() { try { sessionStorage.removeItem(SKEY); } catch (e) {} },
+  };
+  const POP_CHK = ['3歩はなれても、ひとことが読める', '値段が見える', '色は3色まで', '「名護中まちなかクラブ」が入っている'];
+
+  function sakusenCalc() {
+    const nedan = num(SK.nedan), kakaru = num(SK.kakaru), nokoshi = num(SK.nokoshi);
+    const mokuhyo = isNum(kakaru) || isNum(nokoshi) ? (isNum(kakaru) ? kakaru : 0) + (isNum(nokoshi) ? nokoshi : 0) : NaN;
+    const mHai = isNum(mokuhyo) && isNum(nedan) && nedan > 0 ? Math.ceil(mokuhyo / nedan) : NaN;
+    const hito = num(SK.hito), wari = num(SK.wari), jikan = num(SK.jikan);
+    const tanka = isNum(num(SK.tanka)) ? num(SK.tanka) : nedan;
+    const rate = isNum(wari) ? wari / 10 : NaN;
+    const kyaku = isNum(hito) && isNum(rate) && isNum(jikan) ? Math.round(hito * rate * jikan) : NaN;
+    const mikomi = isNum(kyaku) && isNum(tanka) ? kyaku * tanka : NaN;
+    const ok = isNum(mikomi) && isNum(mokuhyo);
+    const need = {
+      hito: ok && rate > 0 && tanka > 0 && jikan > 0 ? Math.ceil(mokuhyo / (rate * tanka * jikan)) : NaN,
+      wari: ok && hito > 0 && tanka > 0 && jikan > 0 ? Math.ceil(mokuhyo / (hito * tanka * jikan) * 100) / 10 : NaN,
+      tanka: ok && hito > 0 && rate > 0 && jikan > 0 ? Math.ceil(mokuhyo / (hito * rate * jikan)) : NaN,
+    };
+    const setP = num(SK.setP), setW = num(SK.setW);
+    const tanka2 = isNum(nedan) && isNum(setP) && isNum(setW) && setW <= 10 ? Math.round((nedan * (10 - setW) + setP * setW) / 10) : NaN;
+    return { nedan, kakaru, mokuhyo, mHai, hito, wari, jikan, tanka, kyaku, mikomi, sa: ok ? mikomi - mokuhyo : NaN, need, tanka2 };
+  }
+  function skSave() { sakusenStore.set(); sakusenUpdate(); }
+  // お金の計画の numInput・txtInput は okaneSave を呼ぶので、作戦用に別に作る
+  function sNum(val, set, attrs) {
+    return el('input', Object.assign({ type: 'number', inputmode: 'numeric', min: 0, step: 'any', value: val, on: { input: e => { set(e.target.value); skSave(); } } }, attrs || {}));
+  }
+  function sTxt(val, set, attrs) {
+    return el('input', Object.assign({ type: 'text', maxlength: 40, value: val, on: { input: e => { set(e.target.value); skSave(); } } }, attrs || {}));
+  }
+  function sSel(val, opts, set, attrs) {
+    return el('select', Object.assign({ on: { change: e => { set(e.target.value); skSave(); } } }, attrs || {}), opts.map(o => el('option', { value: o[0], text: o[1], selected: val === o[0] })));
+  }
+  const MARU = [['', '—'], ['○', '○'], ['△', '△'], ['×', '×']];
+  function ssec(title, sub, kids, hints, toi) {
+    const s = el('section', { class: 'card okane' }, [el('h2', { text: title })]);
+    if (sub) s.appendChild(el('p', { class: 'note', text: sub }));
+    kids.forEach(k => s.appendChild(k));
+    const tq = toi && C.SAKUSEN_TOI && C.SAKUSEN_TOI[toi];
+    if (tq) s.appendChild(el('div', { class: 'kangae' }, [el('p', { class: 'kh', text: '考えてみよう' }), el('p', { text: tq }), el('p', { class: 'note', text: '答えは送りません。話し合ったり、下の「この作戦から対話を始める」で書いたりしよう。' })]));
+    if (hints && hints.length) s.appendChild(el('details', { class: 'kaidan' }, [el('summary', { text: 'ヒント・れい' }), el('ul', {}, hints.map(h => el('li', { text: h })))]));
+    return s;
+  }
+  // 係の画面。自分の係（または係を決める前）はひらいて、ほかの係はとじておく（見ることはできる）
+  function kakariBox(key, name, part, section) {
+    const mine = SK.kakari === key;
+    const d = el('details', { class: 'kakari', open: !SK.kakari || mine }, [
+      el('summary', {}, [name + '　' + part].concat(mine ? [el('span', { class: 'kakaritag', text: 'わたしの係' })] : [])),
+      section,
+    ]);
+    return d;
+  }
+
+  function renderSakusen() {
+    SK = sakusenStore.get() || sakusenNew();
+    // お金の計画が同じタブにあれば、値段・かかったお金を写す（空のときだけ）
+    if (O) {
+      const r = okaneCalc();
+      if (SK.nedan === '' && isNum(r.nedan)) SK.nedan = String(r.nedan);
+      if (SK.kakaru === '' && r.kakaru > 0) SK.kakaru = String(Math.round(r.kakaru));
+    }
+    const box = $('sakusenBox');
+    box.replaceChildren();
+
+    // 係をえらぶ
+    box.appendChild(ssec('わたしの係', '係をえらぶと、自分の係の所がひらきます（ほかの係も、おせば見られます）', [
+      sSel(SK.kakari, [['', 'まだ決めていない']].concat(KAKARI), v => { SK.kakari = v; sakusenStore.set(); renderSakusen(); }, { 'aria-label': 'わたしの係' }),
+    ]));
+
+    // ① 売上目標（みんなで）
+    box.appendChild(ssec('① 売上の目標を決める（みんなで）', '先週の「お金」で出した数字を使います。同じタブで計算していれば、自動で入ります', [
+      el('label', { class: 'f', for: 'skNedan', text: 'コーンポタージュ1杯の値段（円）' }), sNum(SK.nedan, v => { SK.nedan = v; }, { id: 'skNedan', placeholder: '例: 200' }),
+      el('label', { class: 'f', for: 'skKakaru', text: 'かかるお金（材料・道具の合計。お金の計画の⑤）（円）' }), sNum(SK.kakaru, v => { SK.kakaru = v; }, { id: 'skKakaru', placeholder: '例: 12000' }),
+      el('label', { class: 'f', for: 'skNokoshi', text: 'のこしたいお金（円）' }), sNum(SK.nokoshi, v => { SK.nokoshi = v; }, { id: 'skNokoshi', placeholder: '例: 5000' }),
+      el('p', { class: 'kekka' }, ['売上の目標（かかるお金＋のこしたいお金）：', out('skMokuhyo')]),
+      el('p', { class: 'kekka' }, ['コーンポタージュだけなら：', out('skMHai')]),
+    ], ['かかるお金がわからないときは、「お金」のタブで計算してから来よう', 'のこったお金の使い道は、大人と決める（学校に寄付する、次の活動に使う など）', '例の数字は練習用のかりの数字です'], 'mokuhyo'));
+
+    // ② 売上の式（みんなで）
+    box.appendChild(ssec('② 売上の式に、自分たちの数字を入れる（みんなで）', '売上 ＝ 前を通る人 × 買う人の割合 × 1人あたりの金額 × 売る時間', [
+      el('label', { class: 'f', for: 'skHito', text: '1時間に、お店の前を通る人（人）' }), sNum(SK.hito, v => { SK.hito = v; }, { id: 'skHito', placeholder: '例: 100（ワークシート⑤の観察の数）' }),
+      el('label', { class: 'f', for: 'skWari', text: '10人のうち、何人が買う？（人）' }), sNum(SK.wari, v => { SK.wari = v; }, { id: 'skWari', placeholder: '例: 1', max: 10 }),
+      el('label', { class: 'f', for: 'skTanka', text: '1人あたりの金額（円。空けておくと1杯の値段）' }), sNum(SK.tanka, v => { SK.tanka = v; }, { id: 'skTanka' }),
+      el('label', { class: 'f', for: 'skJikan', text: '売る時間（2日分の合計、時間）' }), sNum(SK.jikan, v => { SK.jikan = v; }, { id: 'skJikan', placeholder: '例: 8' }),
+      el('p', { class: 'kekka' }, ['買ってくれる人：', out('skKyaku')]),
+      el('p', { class: 'kekka' }, ['見込みの売上：', out('skMikomi')]),
+      el('p', { class: 'kekka' }, ['目標との差：', out('skSa')]),
+      el('div', { id: 'skNeed' }),
+    ], ['10人に1人は 10%、10人に2人は 20%', '「1人あたり」は、1人が平均でいくら使うか。2つ買う人や、ほかの商品も買う人がいると上がる', '寒い日・雨の日・人が多い時間は、数字が変わる'], 'shiki'));
+
+    // ③ 商品係
+    const j = C.SAKUSEN_JOKEN;
+    const kouhoRows = SK.kouho.map((k, i) => ({ cells: [
+      sTxt(k.n, v => { k.n = v; }, { 'aria-label': '候補' + (i + 1) + 'の名前' }),
+      sNum(k.p, v => { k.p = v; }, { 'aria-label': '候補' + (i + 1) + 'の値段（円）' }),
+    ].concat(j.map((jn, x) => sSel(k.j[x], MARU, v => { k.j[x] = v; }, { 'aria-label': '候補' + (i + 1) + '：' + jn }))).concat([out('skMaru' + i)]) }));
+    box.appendChild(kakariBox('shohin', '③ 商品係', '1人あたりの金額をふやす', ssec('③ コーンポタージュの横に置く商品', '候補を3つ書いて、条件ごとに ○△× をつけよう', [
+      tbl(['候補', '値段（円）'].concat(j).concat(['○の数']), kouhoRows),
+      el('h3', { text: 'セットにすると？' }),
+      el('label', { class: 'f', for: 'skSetN', text: 'セットの中身' }), sTxt(SK.setN, v => { SK.setN = v; }, { id: 'skSetN', placeholder: '例: コーンポタージュ＋クラッカー' }),
+      el('label', { class: 'f', for: 'skSetP', text: 'セットの値段（円）' }), sNum(SK.setP, v => { SK.setP = v; }, { id: 'skSetP' }),
+      el('label', { class: 'f', for: 'skSetW', text: '買う人10人のうち、何人がセットにしそう？（人）' }), sNum(SK.setW, v => { SK.setW = v; }, { id: 'skSetW', max: 10 }),
+      el('p', { class: 'kekka' }, ['1人あたりの金額は：', out('skTanka2')]),
+      el('div', { class: 'row' }, [el('button', { type: 'button', text: 'この金額を②の「1人あたり」に入れる', on: { click: () => {
+        const r = sakusenCalc(); if (!isNum(r.tanka2)) return;
+        SK.tanka = String(r.tanka2); sakusenStore.set(); $('skTanka').value = SK.tanka; sakusenUpdate();
+      } } })]),
+    ], ['食べものを売るときのきまりは、まだ確かめていない。候補は「大人に確かめること」にも書いておこう', '作る手間がふえると、コーンポタージュを出すのがおそくなるかも', '商店街のお店の商品を、おいてもらう形もある（お店の人に聞いてみよう）'], 'shohin')));
+
+    // ④ POP係
+    const popKids = SK.pop.map((p, i) => {
+      const n = i ? 'B' : 'A';
+      return el('div', {}, [
+        el('h3', { text: n + '案' }),
+        el('label', { class: 'f', for: 'skPd' + i, text: 'だれに？' }), sTxt(p.dare, v => { p.dare = v; }, { id: 'skPd' + i, maxlength: 20, placeholder: '例: 寒い中を歩いている人へ' }),
+        el('label', { class: 'f', for: 'skPh' + i, text: 'ひとこと（15文字くらいまで）' }), sTxt(p.hito, v => { p.hito = v; }, { id: 'skPh' + i, maxlength: 20, placeholder: '例: 中学生の手づくり' }),
+        el('label', { class: 'f', for: 'skPn' + i, text: '中身と値段' }), sTxt(p.naka, v => { p.naka = v; }, { id: 'skPn' + i, maxlength: 30, placeholder: '例: コーンポタージュ 200円' }),
+        el('p', { class: 'note' }, ['見え方（まだ下書き）：']),
+        el('div', { class: 'pop', 'aria-label': n + '案の見え方' }, [
+          el('p', { class: 'dare', id: 'skPvD' + i }), el('p', { class: 'hito', id: 'skPvH' + i }), el('p', { class: 'naka', id: 'skPvN' + i }), el('p', { class: 'mei', text: '名護中まちなかクラブ' }),
+        ]),
+      ]);
+    });
+    const chk = el('div', { class: 'chk' }, POP_CHK.map((t, x) => el('label', { class: 'c' }, [
+      el('input', { type: 'checkbox', checked: SK.popChk.includes(x), on: { change: e => { SK.popChk = SK.popChk.filter(y => y !== x); if (e.target.checked) SK.popChk.push(x); sakusenStore.set(); } } }), el('span', { text: t })])));
+    box.appendChild(kakariBox('pop', '④ POP係', '買う人の割合をふやす', ssec('④ POP（お店の前の小さな看板）の下書き', '2案つくって、ほかの係の人に3秒だけ見せてみよう', popKids.concat([
+      el('h3', { text: '3秒テスト' }),
+      el('label', { class: 'f', for: 'skMise', text: '見せた人数（人）' }), sNum(SK.mise, v => { SK.mise = v; }, { id: 'skMise' }),
+      el('label', { class: 'f', for: 'skTsuta', text: '何を売っているか・いくらか、言えた人数（人）' }), sNum(SK.tsuta, v => { SK.tsuta = v; }, { id: 'skTsuta' }),
+      el('p', { class: 'kekka' }, ['伝わった割合：', out('skTsutaW')]),
+      el('h3', { text: 'たしかめ' }), chk,
+    ]), ['ひとことは「だれに」に向けて書く。「おいしい」より、その人がうれしいことを', '字は大きく、言葉は少なく。遠くからはひとことと値段しか見えない', '本物は12/16に紙に書く予定（道のり）'], 'pop')));
+
+    // ⑤ 告知係
+    const hRows = SK.houhou.map((h, i) => ({ cells: [
+      C.SAKUSEN_HOUHOU[i],
+      sTxt(h.m, v => { h.m = v; }, { 'aria-label': C.SAKUSEN_HOUHOU[i] + '：だれに届く', maxlength: 30 }),
+      sSel(h.h, MARU, v => { h.h = v; }, { 'aria-label': C.SAKUSEN_HOUHOU[i] + '：やる？' }),
+    ] }));
+    const bun = el('textarea', { id: 'skBun', maxlength: 80, on: { input: e => { SK.bun = e.target.value; sakusenStore.set(); $('skBunN').textContent = SK.bun.length + ' / 80文字'; } } });
+    bun.value = SK.bun;
+    box.appendChild(kakariBox('kokuchi', '⑤ 告知係', '前を通る人・来る人をふやす', ssec('⑤ 告知（お知らせ）の作戦', '「いつ・どこで・何を」が入った、80文字までのお知らせ文を書こう', [
+      el('label', { class: 'f', for: 'skBun', text: 'お知らせ文' }), bun, el('p', { class: 'moji', id: 'skBunN', text: SK.bun.length + ' / 80文字' }),
+      el('h3', { text: 'どうやって届ける？' }),
+      tbl(['届け方', 'だれに届く？', 'やる？'], hRows),
+      el('p', { class: 'note', text: 'SNS（インスタ・TikTok など）では告知しません。告知は、出す前に大人が確かめます。' }),
+    ], ['例: 1月30日・31日 名護さくら祭り。◯◯通りの△△前で、名護中生があたたかいコーンポタージュを売ります！', 'チラシを置かせてもらうお店には、だれが・いつお願いに行く？', '「いつ」は日にちだけでなく、何時から何時までも'], 'kokuchi')));
+
+    // ⑥ 段取り（みんなで）
+    const hi = C.ROADMAP.filter(r => r.d >= me.today && r.d <= '2027-01-30');
+    const danRows = SK.dan.map((d, i) => ({ cells: [
+      sTxt(d.t, v => { d.t = v; }, { 'aria-label': 'やること' + (i + 1), maxlength: 60 }),
+      sTxt(d.dare, v => { d.dare = v; }, { 'aria-label': 'やること' + (i + 1) + '：だれ', maxlength: 20 }),
+      sSel(d.made, [['', '—']].concat(hi.map(r => [r.d, md(r.d) + ' ' + r.t])), v => { d.made = v; }, { 'aria-label': 'やること' + (i + 1) + '：いつまで' }),
+      el('button', { type: 'button', class: 'mini', text: 'やることに入れる', on: { click: ev => {
+        if (!d.t.trim()) { alert('やることを書いてから入れてね。'); return; }
+        ev.target.disabled = true;
+        const t = (d.t.trim() + (d.made ? '（' + md(d.made) + 'まで' : '') + (d.dare.trim() ? (d.made ? '・' : '（') + d.dare.trim() : '') + (d.made || d.dare.trim() ? '）' : '')).slice(0, 120);
+        yaruApi({ op: 'add', text: t, moto: 'じぶん' }, $('skDanMsg')).then(okk => { if (okk) $('skDanMsg').textContent = '「' + t + '」をわたしのやることに入れました。'; });
+      } } }),
+    ] }));
+    box.appendChild(ssec('⑥ 本番までの段取り（みんなで）', '本番（1/30）から逆算して、だれが・いつまでに・何をやるか決めよう', [
+      el('p', { class: 'note', text: '本番までの活動日：' + (hi.map(r => md(r.d)).join('・') || '—') }),
+      tbl(['やること', 'だれ', 'いつまで', ''], danRows),
+      el('div', { class: 'row' }, [el('button', { type: 'button', text: '＋ やることを足す', disabled: SK.dan.length >= 12, on: { click: () => { SK.dan.push({ t: '', dare: '', made: '' }); sakusenStore.set(); renderSakusen(); } } }),
+        el('span', { class: 'note', id: 'skDanMsg', role: 'status' })]),
+    ], ['材料の本当の値段をお店で調べる', 'POPを紙に書く・告知のチラシを作る', 'チラシを置かせてもらうお店にお願いに行く', 'リハーサル（おつり・手あらい）'], 'dandori'));
+
+    // 計算から対話へ
+    box.appendChild(ssec('この作戦から対話を始める', '作戦を考えてわかったことを、「きょう」の問いの階段で深めよう。書いたものは気づき貯金にのこり、先生も読みます', [
+      el('p', { class: 'big', id: 'skEntry' }),
+      el('div', { class: 'row' }, [el('button', { type: 'button', class: 'main', text: 'この問いから対話を始める', on: { click: () => {
+        if (L && L.kizuki && L.phase !== 'done' && !confirm('書きかけの対話があります。消して、この問いから始めますか？')) return;
+        startKaidan(sakusenEntry(), '作戦から');
+        showTab('kyou'); $('kaidanBox').scrollIntoView();
+      } } })]),
+    ]));
+
+    // 確かめること
+    const ta = el('textarea', { id: 'skKakunin', maxlength: 400, on: { input: e => { SK.kakunin = e.target.value; sakusenStore.set(); } } });
+    ta.value = SK.kakunin;
+    box.appendChild(ssec('⑦ 大人に確かめること・気になること', 'わからないことは、ここに書いておけばOK', [ta],
+      ['横に置く商品を売ってもいいか（食べもののきまり）', 'POPやチラシを、お店の前やお店の中に置いてもいいか', 'お知らせ文を、学校のお便りやサイトにのせてもらえるか', '→ 先生・まち会社の人に聞いてみよう']));
+
+    // まとめ
+    const sum = el('textarea', { id: 'skSum', readonly: true, 'aria-label': 'まとめの文' });
+    const msg = el('span', { class: 'note', role: 'status' });
+    box.appendChild(ssec('まとめ', '企画書（Google ドキュメント）に貼るときに使います', [
+      el('div', { class: 'row' }, [el('button', { type: 'button', class: 'main', text: 'まとめをコピー', on: { click: async () => {
+        sum.value = sakusenText();
+        try { await navigator.clipboard.writeText(sum.value); msg.textContent = 'コピーしました。企画書に貼りつけよう。'; }
+        catch (e) { sum.select(); msg.textContent = 'コピーできませんでした。下の文を選んで、Ctrl+C でコピーしてね。'; }
+      } } }), msg]),
+      sum,
+      el('div', { class: 'row' }, [el('button', { type: 'button', class: 'warn', text: 'ぜんぶ消して、はじめから', on: { click: () => { if (!confirm('作戦に書いたものをぜんぶ消します。いいですか？')) return; sakusenStore.clear(); SK = null; renderSakusen(); } } })]),
+    ]));
+    sakusenUpdate();
+  }
+
+  function sakusenUpdate() {
+    if (!SK || !$('skMokuhyo')) return;
+    const r = sakusenCalc();
+    setOut('skMokuhyo', yen(r.mokuhyo));
+    setOut('skMHai', isNum(r.mHai) ? hai(r.mHai) + ' 売れば目標' : '—');
+    setOut('skKyaku', isNum(r.kyaku) ? r.kyaku.toLocaleString('ja-JP') + '人' : '—');
+    setOut('skMikomi', yen(r.mikomi));
+    setOut('skSa', isNum(r.sa) ? (r.sa >= 0 ? '目標に届く（' + yen(r.sa) + ' 多い）' : yen(-r.sa) + ' 足りない') : '—', isNum(r.sa) && r.sa < 0);
+    const nb = $('skNeed');
+    nb.replaceChildren();
+    if (isNum(r.sa) && r.sa < 0) {
+      const li = (k, t) => el('li', {}, [t, el('span', { class: 'kakaritag', text: k })]);
+      nb.appendChild(el('p', { class: 'kekka', text: 'ほかの数字はそのままで、1つだけ変えて目標に届かせるなら：' }));
+      nb.appendChild(el('ul', { class: 'hitotsu' }, [
+        li('告知係', '1時間に通る人を ' + (isNum(r.need.hito) ? r.need.hito.toLocaleString('ja-JP') + '人' : '—') + ' に'),
+        li('POP係', '10人のうち ' + (isNum(r.need.wari) ? r.need.wari + '人（100人なら ' + Math.round(r.need.wari * 10) + '人）' : '—') + ' が買うように'),
+        li('商品係', '1人あたりの金額を ' + yen(r.need.tanka) + ' に'),
+      ]));
+      nb.appendChild(el('p', { class: 'note', text: '1つだけで届かせるのはむずかしいことが多い。3つの係で少しずつふやすと、どうなるかな？' }));
+    }
+    SK.kouho.forEach((k, i) => setOut('skMaru' + i, k.n || k.j.some(Boolean) ? k.j.filter(x => x === '○').length + 'こ' : '—'));
+    setOut('skTanka2', yen(r.tanka2));
+    SK.pop.forEach((p, i) => { $('skPvD' + i).textContent = p.dare || '（だれに）'; $('skPvH' + i).textContent = p.hito || '（ひとこと）'; $('skPvN' + i).textContent = p.naka || '（中身と値段）'; });
+    const mise = num(SK.mise), tsuta = num(SK.tsuta);
+    setOut('skTsutaW', isNum(mise) && mise > 0 && isNum(tsuta) ? Math.round(Math.min(tsuta, mise) / mise * 100) + '%（' + mise + '人中 ' + Math.min(tsuta, mise) + '人）' : '—');
+    $('skEntry').textContent = sakusenEntry();
+  }
+
+  function sakusenEntry() {
+    const r = sakusenCalc();
+    return C.SAKUSEN_ENTRY.replace('{目標}', isNum(r.mokuhyo) ? yen(r.mokuhyo) : '（まだ決めていない金額）').replace('{見込み}', isNum(r.mikomi) ? yen(r.mikomi) : '（まだ計算していない金額）');
+  }
+
+  function sakusenText() {
+    const r = sakusenCalc(), L2 = [];
+    const kk = KAKARI.find(k => k[0] === SK.kakari);
+    L2.push('【売り場づくり作戦】' + (kk ? '（わたしの係: ' + kk[1] + '）' : ''));
+    L2.push('売上の目標: ' + yen(r.mokuhyo) + '（かかるお金 ' + yen(r.kakaru) + '＋のこしたいお金 ' + yen(num(SK.nokoshi)) + '）');
+    L2.push('売上の式: 1時間に通る人 ' + (isNum(r.hito) ? r.hito + '人' : '—') + ' × 10人に' + (isNum(r.wari) ? r.wari + '人' : '—') + 'が買う × 1人あたり ' + yen(r.tanka) + ' × ' + (isNum(r.jikan) ? r.jikan + '時間' : '—') + ' ＝ 見込み ' + yen(r.mikomi));
+    if (isNum(r.sa)) L2.push('目標との差: ' + (r.sa >= 0 ? yen(r.sa) + ' 多い' : yen(-r.sa) + ' 足りない'));
+    const kh = SK.kouho.filter(k => k.n.trim());
+    if (kh.length) L2.push('横に置く商品の候補: ' + kh.map(k => k.n + (isNum(num(k.p)) ? ' ' + yen(num(k.p)) : '') + '（○' + k.j.filter(x => x === '○').length + '）').join('・'));
+    if (SK.setN.trim()) L2.push('セット: ' + SK.setN + ' ' + yen(num(SK.setP)) + '　1人あたり ' + yen(r.tanka2));
+    SK.pop.forEach((p, i) => { if (p.hito || p.naka) L2.push('POP ' + (i ? 'B' : 'A') + '案: ' + [p.dare, p.hito, p.naka].filter(Boolean).join(' ／ ')); });
+    if (isNum(num(SK.mise)) && num(SK.mise) > 0) L2.push('3秒テスト: ' + SK.mise + '人中 ' + (SK.tsuta || 0) + '人に伝わった');
+    if (SK.bun.trim()) L2.push('お知らせ文: ' + SK.bun.trim());
+    const hh = SK.houhou.map((h, i) => h.h === '○' ? C.SAKUSEN_HOUHOU[i] : '').filter(Boolean);
+    if (hh.length) L2.push('届け方: ' + hh.join('・'));
+    const dd = SK.dan.filter(d => d.t.trim());
+    if (dd.length) { L2.push('段取り:'); dd.forEach(d => L2.push('・' + d.t.trim() + (d.dare.trim() ? '（' + d.dare.trim() + '）' : '') + (d.made ? ' ' + md(d.made) + 'まで' : ''))); }
+    if (SK.kakunin.trim()) L2.push('大人に確かめること: ' + SK.kakunin.trim());
+    return L2.join('\n');
   }
 
   // おぼえていれば、そのままひらく（「この端末でおぼえる」を出さない設定のときは、残っていた合言葉も消す）
