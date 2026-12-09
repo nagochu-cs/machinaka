@@ -165,6 +165,34 @@ window.MACHI_CONFIG = {
     shiire: '袋や箱で買うと、材料が少しあまる。あまった材料は、どうする？ 買う数を減らすと、何がこまる？',
     nokori: '「少なめ」のとき、どうして赤字が大きくなる？ 赤字にしないために、値段・量・買う数・売る時間のどれを変える？',
   },
+  // ── 計画書（2026-12-09 社長: 紙の「事業計画・収支計画（たたき台）」3枚と同じものを Chromebook でも書けるように）──
+  // 正本は紙（ワークシート/さくら祭り_事業計画・収支計画_たたき台（A3・紙版）.docx。tools/make_jigyo_keikaku.py）。直すときは両方を直す。
+  // 班で1つの計画書（だれが書いても同じものに入る）。ここの値は大人が入れたたたき台（7割）で、生徒は直してよい
+  KEIKAKU: {
+    MOKUHYO: 45000, // 売上目標（12/9 に生徒が決めた）
+    DEF: {
+      basho: '名護の商店街のお店の前（どのお店かは確かめ中）', issho: '名護まち会社（共同で出店）',
+      hin1: 'コーンポタージュ', hin2: 'ジュース', hin3: 'わたあめ',
+      donna1: 'あたたかい・カップ', donna2: 'タンカン100%？',
+      ne1: '300', ne2: '400', ne3: '200', ph1: '10', ph2: '10', ph3: '10', hr1: '5', hr2: '5', hr3: '5',
+      zh1: '1', zn1: 'スープの素（粉・缶）', zh2: '1', zn2: '牛乳・水', zh3: '1', zn3: '紙コップ・スプーン',
+      zh4: '2', zn4: 'タンカンジュース', zh5: '2', zn5: '紙コップ・氷', zh6: '3', zn6: 'ざらめ（さとう）', zh7: '3', zn7: 'わりばし・袋',
+      dn1: 'わたあめ機', dm1: '借りる', dn2: '保温ポット・コンロ', dm2: '借りる', dn3: '看板・ポップの材料', dm3: '買う', dn4: 'ガス・電気・ごみ袋など', dm4: '買う',
+      dare: '（大人と決める）',
+      m1: '（　　　）な人に、（　　　）を売るために、（　　　）を考えた',
+      m2: '売る前に（　　　）円売れると予想した。終わったら結果とくらべて、（　　　）を確かめる',
+      m3: 'お店の人から（　　　）と聞いて、（　　　）と思った',
+      sk_kizuki: '（　　　）で、（　　　）と感じた', sk_sewa: '名護まち会社、お店を貸してくれる（　　　）さん',
+      sk_teian: '（　　　）だから、（　　　）したらいい',
+      b_nokosu: 'この事業計画・収支計画、当日の売上の記録、気づき、2月の提案',
+    },
+    ZAI_ROWS: 9, DOGU_ROWS: 6, KAKARI_ROWS: 4,
+    KAKARI: ['コーンポタージュ', 'ジュース', 'わたあめ', 'お金', '呼びこみ'],
+    KYOKA: [['数学', '売上 ＝ 値段 × 数、割合、予想と結果のくらべ'], ['社会', 'まちのお金の流れ、商店街のなりたち、名護のまちの今'], ['国語', '呼びこみの言葉、プレゼン、提案の文'], ['家庭科', '衛生・調理・食品の表示'], ['美術', '看板・ポップ']],
+    PRESEN: ['なぜやるのか・学びたいこと（3枚目①④）', '何を、だれに売るか（1枚目②③）', '目標45,000円と、のこるお金（2枚目A〜C）', '当日の係と、安全のきまり（1枚目④⑥）', 'OK をいただきたいこと（3枚目⑤）'],
+    OK: ['さくら祭り（1/30・31）に出店してよいか', 'お金のあつかい（はじめのお金・のこったお金）', '当日の付きそい（先生・大人）'],
+    KIMARI: 'お金は現金だけ／お金の係と食べものの係は分けて時間で交代／おつりはお店の人が用意／原材料の一覧はできるだけ置く（2026-11-25 に決まっていること）',
+  },
   // 「この計画から対話を始める」の最初の問い。{ふつう}{少なめ}{もと} に計算した数が入る
   // 売り場づくり作戦（売上目標・商品・POP・告知・段取り。2026-12-09）。売上の式「通る人 × 買う割合 × 1人あたり」で4つをつなぐ
   SAKUSEN_TOI: {
@@ -183,3 +211,70 @@ window.MACHI_CONFIG = {
   SAKUSEN_ENTRY: '作戦では、売上の目標が {目標}、いまの見込みが {見込み} になりました。目標に届かせるために、わたしたちの係がいちばん動かせるのは式のどこ？ それはなぜ？',
   OKANE_ENTRY: 'お金の計画では、「ふつう」に売れると {ふつう}、「少なめ」だと {少なめ}、{もと} 売れるとかかったお金がもどる、となりました。いちばん気になった数字は何？ その数字から、どんなことが言えそう？',
 };
+
+// 計画書の計算とまとめの文（生徒の画面と先生の画面で同じものを使う）。get(欄の名前) は、書いた文か大人のたたき台を返す
+window.MACHI_KEIKAKU = (function () {
+  const K = window.MACHI_CONFIG.KEIKAKU;
+  const num = v => { const s = String(v == null ? '' : v).replace(/[０-９．]/g, c => String.fromCharCode(c.charCodeAt(0) - 0xFEE0)).replace(/[,，、円杯本こ個\s]/g, ''); if (s === '') return NaN; const n = Number(s); return Number.isFinite(n) && n >= 0 ? n : NaN; };
+  const ok = Number.isFinite;
+  const yen = n => ok(n) ? (Math.round(n * 10) / 10).toLocaleString('ja-JP') + '円' : '—';
+  const sum = a => a.some(ok) ? a.reduce((s, x) => s + (ok(x) ? x : 0), 0) : NaN;
+  function calc(get) {
+    const items = [1, 2, 3].map(i => {
+      const ne = num(get('ne' + i)), ph = num(get('ph' + i)), hr = num(get('hr' + i));
+      const kazu = ok(ph) && ok(hr) ? Math.round(ph * hr) : NaN;
+      return { name: get('hin' + i) || '（売るもの' + i + '）', ne, ph, hr, kazu, uri: ok(kazu) && ok(ne) ? kazu * ne : NaN };
+    });
+    const uri = sum(items.map(x => x.uri));
+    const zai = [];
+    for (let j = 1; j <= K.ZAI_ROWS; j++) {
+      const h = Number(get('zh' + j)) || 0, p = num(get('zp' + j)), k = num(get('zk' + j));
+      const one = ok(p) && ok(k) && k > 0 ? p / k : NaN;
+      const kazu = h ? items[h - 1].kazu : NaN;
+      zai.push({ h, name: get('zn' + j), one, all: ok(one) && ok(kazu) ? one * kazu : NaN });
+    }
+    const zaiTotal = sum(zai.map(z => z.all));
+    const dogu = [];
+    for (let j = 1; j <= K.DOGU_ROWS; j++) dogu.push({ name: get('dn' + j), m: get('dm' + j), p: num(get('dp' + j)) });
+    const doguTotal = sum(dogu.map(d => d.p));
+    const kakaru = (ok(zaiTotal) ? zaiTotal : 0) + (ok(doguTotal) ? doguTotal : 0);
+    const has = ok(zaiTotal) || ok(doguTotal);
+    // 半分しか売れないとき: 材料は先に目標の分を買っているので、かかるお金は同じ
+    return { items, uri, zai, zaiTotal, dogu, doguTotal, kakaru: has ? kakaru : NaN,
+      nokori: ok(uri) && has ? uri - kakaru : NaN, han: ok(uri) ? uri / 2 : NaN, nokoriHan: ok(uri) && has ? uri / 2 - kakaru : NaN };
+  }
+  function text(get, mine) {
+    const r = calc(get), L = [], v = k => get(k) || '（まだ）';
+    L.push('【さくら祭り 事業計画・収支計画】売上目標 ' + yen(K.MOKUHYO));
+    L.push('■1枚目 事業計画');
+    L.push('お店の名前: ' + v('mise_namae') + '／売る時間: ' + v('jikan') + '／場所: ' + v('basho') + '／いっしょにやる人: ' + v('issho') + '／お店をやる人: ' + v('ninzu'));
+    r.items.forEach((x, i) => L.push('売るもの' + (i + 1) + ': ' + x.name + '（' + v('donna' + (i + 1)) + '）理由: ' + v('riyu' + (i + 1))));
+    L.push('買ってほしい人: ' + v('kyaku') + '／売り文句: ' + v('monku') + '／看板・ポップ: ' + v('kanban') + '／ほかとちがうところ: ' + v('chigai'));
+    for (let r2 = 1; r2 <= K.KAKARI_ROWS; r2++) {
+      const t = get('kt' + r2), cells = K.KAKARI.map((n, c) => get('k' + r2 + '_' + (c + 1)) ? n + '=' + get('k' + r2 + '_' + (c + 1)) : '').filter(Boolean);
+      if (t || cells.length) L.push('係 ' + (t || '（時間）') + ': ' + (cells.join('・') || '（まだ）'));
+    }
+    L.push('お店のつくり: ' + v('zu'));
+    L.push('安全: ' + K.KIMARI + '／心配なこと: ' + v('shinpai'));
+    L.push('■2枚目 収支計画');
+    r.items.forEach(x => L.push(x.name + ': ' + yen(x.ne) + ' × ' + (ok(x.kazu) ? x.kazu : '—') + 'こ（1時間に' + (ok(x.ph) ? x.ph : '—') + '×' + (ok(x.hr) ? x.hr : '—') + '時間）＝ ' + yen(x.uri)));
+    L.push('売上の合計: ' + yen(r.uri));
+    r.zai.filter(z => z.name).forEach(z => L.push('材料 ' + z.name + (z.h ? '（' + r.items[z.h - 1].name + '）' : '') + ': 1こあたり ' + yen(z.one) + '、売る数の分 ' + yen(z.all)));
+    L.push('材料の合計: ' + yen(r.zaiTotal));
+    r.dogu.filter(d => d.name).forEach(d => L.push('道具 ' + d.name + '（' + (d.m || '—') + '）: ' + yen(d.p)));
+    L.push('道具・そのほかの合計: ' + yen(r.doguTotal));
+    L.push('のこるお金: 目標どおり ' + yen(r.nokori) + '／半分しか売れないとき ' + yen(r.nokoriHan));
+    L.push('はじめのお金: ' + v('dare') + '／のこったお金の使いみち: ' + v('tsukai') + '／売れのこったら: ' + v('nokori'));
+    L.push('プレゼンの順番: ' + K.PRESEN.map((t, i) => (i + 1) + '.' + t + '（' + (get('e' + (i + 1)) || '話す人まだ') + '）').join(' '));
+    L.push('■3枚目 なぜ、お店を出すのか');
+    L.push('わたしたちは、' + v('nanotame') + ' ために、さくら祭りでお店を出します。');
+    ['m1', 'm2', 'm3', 'm4'].forEach((k, i) => L.push('学びたいこと' + (i + 1) + ': ' + v(k)));
+    L.push('つながる教科: ' + (K.KYOKA.filter((x, i) => get('ky' + (i + 1))).map(x => x[0]).join('・') || '（まだ）'));
+    L.push('商店街で気づいたこと: ' + v('sk_kizuki') + '／当日したいこと: ' + v('sk_shitai') + '／お世話になる人: ' + v('sk_sewa') + '／2月の提案: ' + v('sk_teian'));
+    L.push('のこすもの: ' + v('b_nokosu') + '／後輩に伝えたいこと: ' + v('b_tsutae') + '／わかったこと: ' + v('b_wakatta'));
+    if (mine != null) L.push('わたしのひと言: ' + (mine || '（まだ）'));
+    L.push('OK をいただきたいこと: ' + K.OK.filter((x, i) => get('ok' + (i + 1))).concat(get('ok_hoka') ? [get('ok_hoka')] : []).join('・'));
+    return L.join('\n');
+  }
+  return { calc, text, num, yen };
+})();

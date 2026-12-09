@@ -77,6 +77,7 @@
     $('who').hidden = false; $('logout').hidden = false;
     render();
     renderOkane();
+    KD = {}; KDirty = {}; KMine = null; renderKeikaku();
     renderSakusen();
     const d = draft.get();
     if (d) resumeKaidan(d); else startKaidan();
@@ -88,8 +89,10 @@
     const v = $('code').value.trim();
     if (await open(v)) { store.set(C.REMEMBER && $('remember').checked ? v : ''); $('code').value = ''; }
   });
-  $('logout').addEventListener('click', () => {
+  $('logout').addEventListener('click', async () => {
     if (L && L.kizuki && L.phase !== 'done' && !confirm('書きかけの対話があります。とじると消えます。とじますか？')) return;
+    if ((Object.keys(KDirty).length || KMine !== null) && !(await kSave()) && !confirm('計画書の書いた分が保存できていません。とじると消えます。とじますか？')) return;
+    clearTimeout(KTimer); KDirty = {}; KMine = null;
     store.set(''); draft.clear(); okaneStore.clear(); sakusenStore.clear(); O = null; SK = null; code = ''; me = null; L = null;
     $('app').hidden = true; $('login').hidden = false; $('who').hidden = true; $('logout').hidden = true; showTab('kyou');
     $('code').focus();
@@ -97,8 +100,9 @@
   async function reload() { const r = await api('me'); if (r.ok) { me = r; render(); } }
 
   // ── タブ ──
-  const TABS = ['kyou', 'kotae', 'okane', 'sakusen', 'tsucho', 'map', 'michi'];
+  const TABS = ['kyou', 'kotae', 'okane', 'sakusen', 'keikaku', 'tsucho', 'map', 'michi'];
   function showTab(name) {
+    if (name !== 'keikaku' && (Object.keys(KDirty).length || KMine !== null)) kSave();
     document.querySelectorAll('nav.bar button').forEach(x => x.setAttribute('aria-selected', String(x.dataset.tab === name)));
     TABS.forEach(t => { $('tab-' + t).hidden = t !== name; });
     if (name === 'sakusen' && me) renderSakusen(); // お金の計画で直した値段・かかるお金を写しなおす（空のときだけ）
@@ -843,6 +847,183 @@
     return L.join('\n');
   }
 
+  // ── 計画書（2026-12-09）。紙の「事業計画・収支計画（たたき台）」3枚と同じ。班で1つ（だれが書いても同じ計画書に入る） ──
+  // 書いたら少しおいて自動で保存する（変えた欄だけ送る）。ほかの人が書いた分は「みんなの書いたものを読みこむ」で出る
+  const KC = C.KEIKAKU, KM = window.MACHI_KEIKAKU, KK_EMPTY = '（空）';
+  let KD = {}, KDirty = {}, KMine = null, KTimer = null, KSaving = false;
+  const kget = k => { const v = Object.prototype.hasOwnProperty.call(KDirty, k) ? KDirty[k] : KD[k]; if (v === KK_EMPTY) return ''; return v != null && v !== '' ? v : (KC.DEF[k] || ''); };
+  function kset(k, v) {
+    v = String(v);
+    // 大人のたたき台がある欄を空にしたときは「空」と送る（送らないと、たたき台が戻ってしまう）
+    KDirty[k] = v.trim() === '' && KC.DEF[k] ? KK_EMPTY : v;
+    kUpdate(); kSchedule();
+  }
+  function kSchedule() { clearTimeout(KTimer); KTimer = setTimeout(kSave, 3000); kStatus('書いています…'); }
+  function kStatus(t, err) { const s = $('kkStatus'); if (s) { s.textContent = t; s.classList.toggle('err', !!err); } }
+  async function kSave() {
+    clearTimeout(KTimer);
+    const keys = Object.keys(KDirty);
+    if (KSaving || (!keys.length && KMine === null)) return true;
+    KSaving = true;
+    const sent = Object.assign({}, KDirty), body = { data: sent };
+    if (KMine !== null) body.mine = KMine;
+    const mineSent = KMine;
+    const r = await api('keikaku', body);
+    KSaving = false;
+    if (!r.ok) { kStatus('保存できませんでした。' + msgOf(r), true); return false; }
+    Object.keys(sent).forEach(k => { if (KDirty[k] === sent[k]) delete KDirty[k]; });
+    if (KMine === mineSent) KMine = null;
+    KD = r.keikaku.data || {};
+    kStatus('保存しました（' + (r.keikaku.date || '').slice(11) + '）');
+    if (Object.keys(KDirty).length || KMine !== null) kSchedule();
+    return true;
+  }
+  async function kReload() {
+    if (!(await kSave())) return;
+    const r = await api('me');
+    if (r.ok) { me = r; renderKeikaku(); kStatus('みんなの書いたものを読みこみました'); }
+  }
+  function kIn(k, attrs) {
+    const i = el('input', Object.assign({ type: 'text', maxlength: 400, on: { input: e => kset(k, e.target.value) } }, attrs || {}));
+    i.value = kget(k); return i;
+  }
+  function kNum(k, label) { return kIn(k, { inputmode: 'numeric', class: 'n', 'aria-label': label, maxlength: 12 }); }
+  function kArea(k, label, rows) {
+    const t = el('textarea', { maxlength: 400, rows: rows || 2, 'aria-label': label, on: { input: e => kset(k, e.target.value) } });
+    t.value = kget(k); return t;
+  }
+  function kField(k, label, area) {
+    return el('div', { class: 'kkf' }, [el('label', { class: 'f', text: label }), area ? kArea(k, label) : kIn(k, { 'aria-label': label })]);
+  }
+  function kCheck(k, label) {
+    const c = el('input', { type: 'checkbox', on: { change: e => kset(k, e.target.checked ? 'はい' : '') } });
+    c.checked = !!kget(k);
+    return el('label', { class: 'c' }, [c, ' ' + label]);
+  }
+  function kSel(k, opts, label) {
+    const cur = kget(k);
+    return el('select', { 'aria-label': label, on: { change: e => kset(k, e.target.value) } }, opts.map(o => el('option', { value: o[0], text: o[1], selected: cur === o[0] })));
+  }
+  function kTitle(t) { return el('h2', { class: 'kkpage', text: t }); }
+
+  function renderKeikaku() {
+    KD = (me.keikaku && me.keikaku.data) || {};
+    const box = $('keikakuBox');
+    if (!box) return;
+    const mineVal = KMine !== null ? KMine : ((me.keikaku && me.keikaku.mine) || '');
+    box.replaceChildren();
+    const Y = KM.yen;
+    box.appendChild(el('section', { class: 'card' }, [
+      el('h2', { text: 'さくら祭り 事業計画・収支計画' }),
+      el('p', { class: 'shiki', text: '売上目標 ' + Y(KC.MOKUHYO) + '（12/9 にみんなで決めた）' }),
+      el('p', { text: '12/16 にみんなで仕上げて、12/23 に校長先生・教頭先生・担任の先生にプチプレゼンします。紙の計画書と同じ中身です。' }),
+      el('p', { class: 'note', text: '最初から入っている文は大人のたたき台です。まちがっていたら直してよい。班で1つの計画書なので、だれが書いても同じものに入ります（書くと少しおいて自動で保存）。「一人ひと言」だけは自分だけのものです。' }),
+      el('div', { class: 'row' }, [el('button', { type: 'button', text: 'みんなの書いたものを読みこむ', on: { click: kReload } }), el('span', { class: 'note', id: 'kkStatus', role: 'status', text: me.keikaku && me.keikaku.date ? '最後に保存: ' + me.keikaku.date + (me.keikaku.by ? '（' + me.keikaku.by + ' さん）' : '') : 'まだだれも書いていません' })]),
+    ]));
+
+    // ── 1枚目 ──
+    box.appendChild(kTitle('1枚目　事業計画'));
+    box.appendChild(sec('① お店のあらまし', '', [
+      kField('mise_namae', 'お店の名前'), kField('jikan', '売る時間（例: 1日目 13時〜18時）'), kField('basho', 'どこで'), kField('issho', 'いっしょにやる人'), kField('ninzu', 'お店をやる人（例: まちなかクラブ2人＋大人2人）'),
+    ], ['黒板には「1〜6」「5時間」とある。1日5時間か、2日で5時間か、確かめよう', 'お店の名前は、お客さんがおぼえやすいものを']));
+    box.appendChild(sec('② 何を売る？ なぜそれ？', '値段と数は2枚目のAに書きます', [1, 2, 3].map(i => el('div', { class: 'kkitem' }, [
+      el('h3', { text: '売るもの' + i }), kField('hin' + i, '名前'), kField('donna' + i, 'どんなもの'), kField('riyu' + i, 'この品にした理由', true),
+    ])), ['ジュースは「タンカン100%」？ 中身を決めよう', '理由には、お店の人への聞き取り・まちの観察で気づいたことを使える']));
+    box.appendChild(sec('③ だれに、どう売る？', '', [
+      kField('kyaku', 'いちばん買ってほしい人'), kField('monku', '売り文句（呼びこみの言葉）'), kField('kanban', '看板・ポップに書くこと'), kField('chigai', 'ほかのお店とちがうところ'),
+    ], ['さくら祭りに来るのは、どんな人が多い？（家族・子ども・観光客・地元の人…）', '売り文句の例：「一番安い自信があります」', '寒い時期。あたたかいものは売れそう？ 冷たいジュースは？']));
+    const kkRows = [];
+    for (let r = 1; r <= KC.KAKARI_ROWS; r++) kkRows.push({ cells: [kIn('kt' + r, { 'aria-label': '時間' + r, class: 'n', placeholder: '13:00〜14:00' })].concat(KC.KAKARI.map((n, c) => kIn('k' + r + '_' + (c + 1), { 'aria-label': '時間' + r + 'の' + n, class: 'n' }))) });
+    box.appendChild(sec('④ 係と担当表', 'だれが、いつ、何をする？（よびなで書く）', [tbl(['時間'].concat(KC.KAKARI), kkRows)],
+      ['3品を同時に出すと、何人いる？', 'お金をあつかう人と、食べものをあつかう人は分ける（決まっていること）', '足りないところは、まち会社や大人にお願いする']));
+    box.appendChild(sec('⑤ お店のつくり', 'お店の図は紙にかこう。ここには、テーブルの並べ方を文で書く', [kArea('zu', 'お店のつくり', 3)],
+      ['道具と、借りる・買うは 2枚目のBに書く', '電気や火が使える場所か、大人が確かめる']));
+    box.appendChild(sec('⑥ 安全ときまり', '', [el('p', { text: KC.KIMARI }), kField('shinpai', '気づいたこと・心配なこと', true)],
+      ['食べものを売るきまり（保健所・作る場所・手あらい）は大人が確かめる', 'アレルギーの人のために、原材料の一覧をできるだけ置く']));
+
+    // ── 2枚目 ──
+    box.appendChild(kTitle('2枚目　収支計画'));
+    const aRows = [1, 2, 3].map(i => ({ cells: [el('span', { id: 'kkHin' + i }), kNum('ne' + i, '値段' + i), kNum('ph' + i, '1時間に' + i), kNum('hr' + i, '時間' + i), out('kkKazu' + i), out('kkUri' + i)] }));
+    aRows.push({ cls: 'sum', cells: ['合計', '', '', '', '', out('kkUriAll')] });
+    box.appendChild(sec('A 売上の計画（12/9 の黒板から）', '値段・1時間に何こ・何時間を直すと、自動で計算します', [
+      tbl(['売るもの', '値段（円）', '1時間に', '時間', '売る数', '売上'], aRows),
+      el('p', { class: 'kekka' }, ['目標 ' + Y(KC.MOKUHYO) + ' との差：', out('kkSa')]),
+    ], ['売上 ＝ 値段 × 売れた数', '1時間に10こ売れる、は多い？少ない？（まちの観察：1時間に何人通った？）', '2日あるのに5時間で45,000円？ 2日分で考えるならどうなる？']));
+    const hinOpts = () => [['', '—']].concat([1, 2, 3].map(i => [String(i), kget('hin' + i) || '売るもの' + i]));
+    const zRows = [];
+    for (let j = 1; j <= KC.ZAI_ROWS; j++) zRows.push({ cells: [kSel('zh' + j, hinOpts(), '材料' + j + 'はどの品'), kIn('zn' + j, { 'aria-label': '材料' + j + 'の名前', class: 'n' }), kNum('zp' + j, '材料' + j + 'の買う値段'), kNum('zk' + j, '材料' + j + 'は何こ分'), out('kkOne' + j), out('kkAll' + j)] });
+    zRows.push({ cls: 'sum', cells: ['', '', '', '材料の合計', '', out('kkZai')] });
+    const dRows = [];
+    for (let j = 1; j <= KC.DOGU_ROWS; j++) dRows.push({ cells: [kIn('dn' + j, { 'aria-label': '道具' + j + 'の名前', class: 'n' }), kSel('dm' + j, [['', '—'], ['借りる', '借りる'], ['買う', '買う']], '道具' + j + 'は借りる・買う'), kNum('dp' + j, '道具' + j + 'の金額')] });
+    dRows.push({ cls: 'sum', cells: ['道具・そのほかの合計', '', out('kkDogu')] });
+    box.appendChild(sec('B かかるお金（みんなで調べる）', '材料は「1こあたり」を出すと、売る数の分を自動で計算します', [
+      tbl(['どの品', '材料', '買う値段（円）', '何こ分', '1こあたり', '売る数の分'], zRows),
+      el('h3', { text: '道具・そのほか' }),
+      tbl(['道具・そのほか', '借りる・買う', '金額（円）'], dRows),
+    ], ['1こあたり ＝ 買う値段 ÷ 何こ分になるか', '例（かりの数字）：スープの素 1袋600円で10杯分 → 60円', '値段はスーパー・お店・ネットで調べる。わからなければ空けておこう（計算に入りません）', '借りられるなら、道具のお金はかからない']));
+    box.appendChild(sec('C お金はのこる？', '材料は先に買うので、半分しか売れなくてもかかるお金は同じ', [
+      tbl(['', '目標どおり', '半分しか売れない'], [
+        { cells: ['売上（A）', out('kkU1'), out('kkU2')] },
+        { cells: ['かかるお金（B）', out('kkK1'), out('kkK2')] },
+        { cls: 'sum', cells: ['のこるお金', out('kkL1'), out('kkL2')] },
+      ]),
+    ], ['何こ売れたら、かかったお金がもどる？', '赤字になりそうなら：値段・数・品・道具のどれを変える？']));
+    box.appendChild(sec('D お金のこと（大人と決める）', '', [kField('dare', 'はじめに材料を買うお金は、だれが出す？'), kField('tsukai', 'のこったお金の使いみち'), kField('nokori', '売れのこったら、どうする？')]));
+    box.appendChild(sec('E 12/23 プチプレゼン（3〜5分）', '校長先生・教頭先生・担任の先生に。話す人をよびなで書こう', [
+      tbl(['順番', '話すこと', '話す人'], KC.PRESEN.map((t, i) => ({ cells: [String(i + 1), t, kIn('e' + (i + 1), { 'aria-label': (i + 1) + '番を話す人', class: 'n' })] }))),
+    ], ['紙をそのまま見せて話してよい', '最後に「OK をいただけますか」と聞く', '聞かれそうなこと：安全は？ お金は？ 勉強との両立は？']));
+
+    // ── 3枚目 ──
+    box.appendChild(kTitle('3枚目　なぜ、お店を出すのか'));
+    box.appendChild(sec('わたしたちは、何のためにお店を出す？', 'お金をかせぐことだけが目的ではありません', [
+      el('label', { class: 'f', text: 'わたしたちは、（　）ために、さくら祭りで、商店街のお店の前にお店を出します。' }), kArea('nanotame', '何のために', 2),
+    ]));
+    box.appendChild(sec('① このお店で、わたしたちが学びたいこと', '（　）の中を、自分たちの言葉にかえよう', [
+      kField('m1', 'お客さんの立場で考える', true), kField('m2', '数字で予想して、確かめる', true), kField('m3', 'まちの大人と話す', true), kField('m4', '自分たちで決めて、やりきる', true),
+      el('h3', { text: 'つながる教科（大人の案。つながると思うものに印）' }),
+      el('div', {}, KC.KYOKA.map((x, i) => el('div', {}, [kCheck('ky' + (i + 1), x[0] + '：' + x[1])]))),
+    ], ['9月からの活動（まちを知る・数字で見る・お店の人に聞く）を思い出そう', '「できるようになりたいこと」でもよい']));
+    box.appendChild(sec('② 商店街とのつながり', '使わせてもらうだけでなく、商店街に何を返せるか', [
+      kField('sk_kizuki', '商店街で気づいたこと', true), kField('sk_shitai', 'さくら祭りの日に、商店街にしたいこと（例: お店の前をにぎやかにして、人を呼ぶ）', true), kField('sk_sewa', 'お世話になる人'), kField('sk_teian', '2月の小さな提案（今の予想）', true),
+    ], ['10月からの観察・聞き取りで気づいたことを使う（気づき貯金）', '2月の提案は、今の予想でよい。お祭りのあとに直す']));
+    box.appendChild(sec('③ 次の学年へのバトン', 'わたしたちの経験を、来年の1・2・3年生へ', [
+      kField('b_nokosu', 'のこすもの', true), kField('b_tsutae', '来年の後輩に伝えたいこと', true), kField('b_wakatta', 'やってみてわかったこと（2月に書く）', true),
+    ], ['今年はためし（パイロット）。来年度から総合的な学習の時間で、1〜3年の3年間に広げる計画がある', '「失敗したこと」も、立派なバトン']));
+    const mineTa = el('textarea', { maxlength: 400, rows: 2, 'aria-label': '一人ひと言', on: { input: e => { KMine = e.target.value; kSchedule(); } } });
+    mineTa.value = mineVal;
+    box.appendChild(sec('④ わたしの「なぜ」（一人ひと言）', 'プレゼンの最初に、一人ずつ言う。ここは自分だけのもの（ほかの生徒には見えません。先生は読みます）', [mineTa],
+      ['「自分は、（　）だから、このお店をやりたい」', '正直な言葉でよい']));
+    box.appendChild(sec('⑤ OK をいただきたいこと', '最後に「OK をいただけますか」と聞く', KC.OK.map((t, i) => kCheck('ok' + (i + 1), t)).concat([kField('ok_hoka', 'ほかに')]),
+      ['答えがその場で出なくてもよい。いつまでに返事をもらえるか聞く']));
+
+    // まとめ
+    const ta = el('textarea', { readonly: true, rows: 8, 'aria-label': 'まとめの文' });
+    const msg = el('span', { class: 'note', role: 'status' });
+    box.appendChild(sec('まとめ', 'ぜんぶを文にします。清書や企画書に使えます', [
+      el('div', { class: 'row' }, [el('button', { type: 'button', class: 'main', text: 'まとめをコピー', on: { click: async () => {
+        ta.value = KM.text(kget, KMine !== null ? KMine : mineVal);
+        try { await navigator.clipboard.writeText(ta.value); msg.textContent = 'コピーしました。'; }
+        catch (e) { ta.select(); msg.textContent = 'コピーできませんでした。下の文を選んで、Ctrl+C でコピーしてね。'; }
+      } } }), msg]),
+      ta,
+    ]));
+    kUpdate();
+  }
+  function kUpdate() {
+    if (!$('kkUriAll')) return;
+    const r = KM.calc(kget), Y = KM.yen, ok = Number.isFinite;
+    r.items.forEach((x, i) => { const h = $('kkHin' + (i + 1)); if (h) h.textContent = x.name; setOut('kkKazu' + (i + 1), ok(x.kazu) ? x.kazu + 'こ' : '—'); setOut('kkUri' + (i + 1), Y(x.uri)); });
+    setOut('kkUriAll', Y(r.uri));
+    const sa = ok(r.uri) ? r.uri - KC.MOKUHYO : NaN;
+    setOut('kkSa', ok(sa) ? (sa === 0 ? 'ぴったり' : (sa > 0 ? '+' : '') + Y(sa)) : '—', sa < 0);
+    r.zai.forEach((z, j) => { setOut('kkOne' + (j + 1), Y(z.one)); setOut('kkAll' + (j + 1), Y(z.all)); });
+    setOut('kkZai', Y(r.zaiTotal)); setOut('kkDogu', Y(r.doguTotal));
+    setOut('kkU1', Y(r.uri)); setOut('kkU2', Y(r.han)); setOut('kkK1', Y(r.kakaru)); setOut('kkK2', Y(r.kakaru));
+    setOut('kkL1', Y(r.nokori), r.nokori < 0); setOut('kkL2', Y(r.nokoriHan), r.nokoriHan < 0);
+  }
+
+  // 計画書の保存がまだのまま閉じようとしたら、ブラウザの確かめを出す
+  window.addEventListener('beforeunload', e => { if (Object.keys(KDirty).length || KMine !== null) { kSave(); e.preventDefault(); e.returnValue = ''; } });
   // ── 売り場づくり作戦（2026-12-09）。売上の式「通る人 × 買う割合 × 1人あたり」で、目標・商品・POP・告知・段取りをつなぐ ──
   // お金の計画と同じく裏側には送らない（このタブの中だけ）。段取りは「やることに入れる」で、わたしのやること（裏側）にのこせる
   const SKEY = 'machi_sakusen';

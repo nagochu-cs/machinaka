@@ -173,6 +173,15 @@ form.naosu textarea { min-height: 3.5em; }
 .naoshi-col { background: #fff; border: 1px solid var(--sen); border-radius: 8px; padding: 6px 10px; }
 .naoshi-col p { margin: 2px 0; white-space: pre-wrap; }
 @media (max-width: 600px) { .naoshi-pair { grid-template-columns: 1fr; } }
+
+/* 計画書（2026-12-09） */
+h2.kkpage { margin: 22px 4px 6px; color: var(--kon); font-size: 1.15rem; border-bottom: 2px solid var(--kon); padding-bottom: 2px; }
+.kkf { margin-bottom: 6px; }
+.kkf input, .kkf textarea { width: 100%; box-sizing: border-box; }
+.kkitem { border-top: 1px dashed var(--sen); padding-top: 4px; margin-top: 6px; }
+table.okane input.n { width: 100%; min-width: 4.5em; box-sizing: border-box; }
+table.okane select { max-width: 9em; }
+nav.bar button { font-size: .68rem; }
 /* 売り場づくり作戦（2026-12-09） */
 details.kakari { margin: 0 0 12px; }
 details.kakari > summary { cursor: pointer; font-weight: bold; font-size: 1.1rem; padding: 12px 14px; background: #fff; border: 1px solid #e3ddcf; border-radius: 12px; }

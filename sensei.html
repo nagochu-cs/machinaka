@@ -79,6 +79,13 @@
   </section>
 
   <section class="card">
+    <h2>計画書（さくら祭りの事業計画・収支計画）</h2>
+    <p class="note">生徒が班で1つ書いている計画書を、文にしたものです（大人のたたき台のままの欄も入ります）。一人ひと言は生徒ごとに下に出ます。清書を作るときは「コピー」して Claude にわたします（名前・お店の名前が入っていないかを見てから）。</p>
+    <div class="row"><button type="button" id="kkCopyT">コピー</button><span class="note" id="kkMsgT" role="status"></span></div>
+    <textarea id="kkTextT" readonly rows="12" aria-label="計画書の文"></textarea>
+  </section>
+
+  <section class="card">
     <h2>アプリの感想</h2>
     <p class="note">生徒がアプリを使ってみた感想です（新しい順）。アプリを直す材料にします。Claude にわたす材料には入りません。直すことを Claude に頼むときは、名前・お店の名前・家のことが入っていないかを見てから、写してわたします。</p>
     <div id="kansouBoxT"></div>
@@ -178,7 +185,7 @@
 
 <div id="print"></div>
 
-<script src="assets/config.js?v=9"></script>
-<script src="assets/sensei.js?v=9"></script>
+<script src="assets/config.js?v=10"></script>
+<script src="assets/sensei.js?v=10"></script>
 </body>
 </html>

@@ -9,7 +9,7 @@
 <link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="assets/icon.svg" type="image/svg+xml">
 <title>まちなかクラブ じぶんのページ</title>
-<link rel="stylesheet" href="assets/app.css?v=12">
+<link rel="stylesheet" href="assets/app.css?v=13">
 </head>
 <body class="app">
 <header class="top">
@@ -80,7 +80,7 @@
       <form id="kansouForm">
         <label class="f" for="kansouGamen">どの画面のこと？</label>
         <select id="kansouGamen">
-          <option>ぜんたい</option><option>きょう</option><option>答える</option><option>お金</option><option>気づき貯金</option><option>視点マップ</option><option>道のり</option>
+          <option>ぜんたい</option><option>きょう</option><option>答える</option><option>お金</option><option>計画書</option><option>気づき貯金</option><option>視点マップ</option><option>道のり</option>
         </select>
         <fieldset class="wakari">
           <legend class="f">わかりやすさ</legend>
@@ -136,6 +136,10 @@
     <div id="okaneBox"></div>
   </main>
 
+  <main id="tab-keikaku" hidden>
+    <div id="keikakuBox"></div>
+  </main>
+
   <main id="tab-sakusen" hidden>
     <section class="card">
       <h2>売り場づくり作戦（目標・商品・POP・告知）</h2>
@@ -179,6 +183,7 @@
     <button type="button" role="tab" data-tab="kyou" aria-selected="true"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 5h16v11H9l-5 4z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>きょう</span></button>
     <button type="button" role="tab" data-tab="kotae" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6h11v8H7l-4 3zM14 9h7v8l-3-2h-6v-1" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>答える</span></button>
     <button type="button" role="tab" data-tab="okane" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3a9 9 0 1 0 0 18a9 9 0 1 0 0-18M8.5 7l3.5 5 3.5-5M12 12v5.5M8.5 13h7M8.5 15.5h7" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>お金</span></button>
+    <button type="button" role="tab" data-tab="keikaku" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M7 3h8l4 4v14H7zM15 3v4h4M10 12h6M10 16h6M10 8h2" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>計画書</span></button>
     <button type="button" role="tab" data-tab="sakusen" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 20l5-14 5 9 3-5 3 10zM9 6V3M9 3h5l-1 1.5 1 1.5H9" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>作戦</span></button>
     <button type="button" role="tab" data-tab="tsucho" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 3h12v18H6zM9 8h6M9 12h6M9 16h3" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>気づき貯金</span></button>
     <button type="button" role="tab" data-tab="map" aria-selected="false"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"/></svg><span>視点マップ</span></button>
@@ -186,7 +191,7 @@
   </nav>
 </div>
 
-<script src="assets/config.js?v=12"></script>
-<script src="assets/seito.js?v=13"></script>
+<script src="assets/config.js?v=13"></script>
+<script src="assets/seito.js?v=14"></script>
 </body>
 </html>

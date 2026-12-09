@@ -64,8 +64,20 @@
     $('scheduledBox').replaceChildren(...(data.scheduled.length ? data.scheduled.map(c => cardEditor(c, false)) : [el('p', { class: 'note', text: '出る予定のカードはありません。' })]));
     $('stage').value = data.stage;
     if (!$('importDate').value) $('importDate').value = data.nextWed;
-    renderKameiT(); renderRenshuT(); renderKansouT(); renderNaoshiT();
+    renderKameiT(); renderRenshuT(); renderKansouT(); renderNaoshiT(); renderKeikakuT();
   }
+
+  // ── 計画書（2026-12-09） ──
+  function renderKeikakuT() {
+    const kk = data.keikaku || { data: {} }, D = window.MACHI_CONFIG.KEIKAKU.DEF;
+    const get = k => { const v = kk.data[k]; if (v === '（空）') return ''; return v != null && v !== '' ? v : (D[k] || ''); };
+    const hito = data.students.filter(s => s.hitokoto).map(s => (s.kamei.status === '確認済み' ? s.kamei.name : s.no) + ' のひと言: ' + s.hitokoto);
+    $('kkTextT').value = (kk.date ? '最後に保存: ' + kk.date + (kk.by ? '（' + kk.by + '）' : '') : 'まだだれも書いていません') + '\n' + window.MACHI_KEIKAKU.text(get, null) + (hito.length ? '\n' + hito.join('\n') : '');
+  }
+  $('kkCopyT').addEventListener('click', async () => {
+    try { await navigator.clipboard.writeText($('kkTextT').value); $('kkMsgT').textContent = 'コピーしました'; }
+    catch (e) { $('kkTextT').select(); $('kkMsgT').textContent = 'Ctrl+C でコピーしてください'; }
+  });
 
   // ── アプリの感想 ──
   function renderKansouT() {
