@@ -848,7 +848,7 @@
   const SKEY = 'machi_sakusen';
   const KAKARI = [['shohin', '商品係'], ['pop', 'POP係'], ['kokuchi', '告知係']];
   const sakusenNew = () => ({
-    kakari: '', nedan: '', kakaru: '', nokoshi: '',
+    kakari: [], nedan: '', kakaru: '', nokoshi: '',
     hito: '', wari: '', tanka: '', jikan: '',
     kouho: [0, 1, 2].map(() => ({ n: '', p: '', j: C.SAKUSEN_JOKEN.map(() => '') })),
     setN: '', setP: '', setW: '',
@@ -907,8 +907,8 @@
   }
   // 係の画面。自分の係（または係を決める前）はひらいて、ほかの係はとじておく（見ることはできる）
   function kakariBox(key, name, part, section) {
-    const mine = SK.kakari === key;
-    const d = el('details', { class: 'kakari', open: !SK.kakari || mine }, [
+    const mine = SK.kakari.includes(key);
+    const d = el('details', { class: 'kakari', open: !SK.kakari.length || mine }, [
       el('summary', {}, [name + '　' + part].concat(mine ? [el('span', { class: 'kakaritag', text: 'わたしの係' })] : [])),
       section,
     ]);
@@ -917,6 +917,8 @@
 
   function renderSakusen() {
     SK = sakusenStore.get() || sakusenNew();
+    // 係は複数えらべる（2026-12-09 社長）。前の形（1つだけの文字）がのこっていたら配列にする
+    if (!Array.isArray(SK.kakari)) SK.kakari = SK.kakari ? [SK.kakari] : [];
     // お金の計画が同じタブにあれば、値段・かかったお金を写す（空のときだけ）
     if (O) {
       const r = okaneCalc();
@@ -927,8 +929,12 @@
     box.replaceChildren();
 
     // 係をえらぶ
-    box.appendChild(ssec('わたしの係', '係をえらぶと、自分の係の所がひらきます（ほかの係も、おせば見られます）', [
-      sSel(SK.kakari, [['', 'まだ決めていない']].concat(KAKARI), v => { SK.kakari = v; sakusenStore.set(); renderSakusen(); }, { 'aria-label': 'わたしの係' }),
+    box.appendChild(ssec('わたしの係', '係をえらぶと、自分の係の所がひらきます。いくつえらんでもOK（ほかの係も、おせば見られます）', [
+      el('div', { class: 'chk', role: 'group', 'aria-label': 'わたしの係' }, KAKARI.map(([k, name]) => el('label', { class: 'c' }, [
+        el('input', { type: 'checkbox', checked: SK.kakari.includes(k), on: { change: e => {
+          SK.kakari = KAKARI.map(x => x[0]).filter(x => x === k ? e.target.checked : SK.kakari.includes(x));
+          sakusenStore.set(); renderSakusen();
+        } } }), el('span', { text: name })]))),
     ]));
 
     // ① 売上目標（みんなで）
@@ -1096,8 +1102,8 @@
 
   function sakusenText() {
     const r = sakusenCalc(), L2 = [];
-    const kk = KAKARI.find(k => k[0] === SK.kakari);
-    L2.push('【売り場づくり作戦】' + (kk ? '（わたしの係: ' + kk[1] + '）' : ''));
+    const kk = KAKARI.filter(k => SK.kakari.includes(k[0])).map(k => k[1]);
+    L2.push('【売り場づくり作戦】' + (kk.length ? '（わたしの係: ' + kk.join('・') + '）' : ''));
     L2.push('売上の目標: ' + yen(r.mokuhyo) + '（かかるお金 ' + yen(r.kakaru) + '＋のこしたいお金 ' + yen(num(SK.nokoshi)) + '）');
     L2.push('売上の式: 1時間に通る人 ' + (isNum(r.hito) ? r.hito + '人' : '—') + ' × 10人に' + (isNum(r.wari) ? r.wari + '人' : '—') + 'が買う × 1人あたり ' + yen(r.tanka) + ' × ' + (isNum(r.jikan) ? r.jikan + '時間' : '—') + ' ＝ 見込み ' + yen(r.mikomi));
     if (isNum(r.sa)) L2.push('目標との差: ' + (r.sa >= 0 ? yen(r.sa) + ' 多い' : yen(-r.sa) + ' 足りない'));
